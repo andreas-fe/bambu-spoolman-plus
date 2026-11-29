@@ -1145,7 +1145,7 @@ def on_message(client, userdata, msg):
         started_to_enqueue=None
         state, filename, subtask, ams_map, ams_map2 = telemetry.update(p, normalized_color)
         # Count actual device changes, not page views or repeated status packets.
-        signals = {key:p[key] for key in ('gcode_state','stg_cur','bed_target_temper','nozzle_target_temper','lights_report') if key in p}
+        signals = {key:p[key] for key in ('gcode_state','stg_cur','bed_target_temper','nozzle_target_temper','lights_report','hms','print_error') if key in p}
         ams_msg = p.get('ams')
         if isinstance(ams_msg, dict):
             signals.update({'ams.'+key:ams_msg[key] for key in ('tray_now','tray_tar','ams_status','ams_rfid_status') if key in ams_msg})
@@ -1165,7 +1165,9 @@ def on_message(client, userdata, msg):
             if started != previous:
                 if 'mc_percent' not in p: printer_status['progress'] = 0
                 if 'layer_num' not in p: printer_status['layer'] = 0
-                if 'stg_cur' not in p: printer_status['stage'] = None
+                if 'stg_cur' not in p:
+                    printer_status['stage'] = None
+                    printer_status['stage_label'] = None
                 if 'mc_remaining_time' not in p:
                     printer_status.update(remaining_minutes=None, remaining_seen_at=0)
                 started_to_enqueue=started
