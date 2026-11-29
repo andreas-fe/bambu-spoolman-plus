@@ -12,7 +12,21 @@ def isolated(self,*args,**kwargs):kwargs['require_mount']=False;original(self,*a
 nas.Archive.__init__=isolated
 import bridge.bridge as b
 ftp=runpy.run_path('tests/test_nas_archive.py')['FTP']()
-ftp.files['/timelapse/example.mp4']=b'synthetic video'
+# Valid synthetic sliced archive, including a real one-pixel PNG before the G-code.
+import io,zipfile,base64
+from tests.test_model_preview import archive as sliced
+from tests.test_printer_storage import FTPStream
+content=io.BytesIO()
+with zipfile.ZipFile(content,'w') as z:
+    z.writestr('Metadata/plate_3.png',base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9e0AAAAASUVORK5CYII='))
+    with zipfile.ZipFile(io.BytesIO(sliced('M83\nG1 X20 E1\nG1 Y20 E1\n'))) as source:
+        for name in source.namelist():z.writestr(name,source.read(name))
+ftp.files['/cache/model.gcode.3mf']=content.getvalue()
+ftp.files['/cache/second.gcode.3mf']=content.getvalue()
+ftp.voidcmd=lambda command:None
+ftp.voidresp=lambda:None
+ftp.transfercmd=lambda command:FTPStream(ftp.files[command[5:]])
+ftp.files['/timelapse/example.mp4']=b'synthetic video' 
 b.printer_storage.factory=lambda:ftp
 b.refresh_printer_status=lambda:True
 b.fetch_spoolman_spools=lambda:[]

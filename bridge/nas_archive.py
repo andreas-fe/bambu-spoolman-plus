@@ -50,6 +50,7 @@ class Archive:
             with self.db() as db:
                 db.execute('CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, name TEXT, source TEXT, size INTEGER, sha256 TEXT, created REAL, kind TEXT, original TEXT)')
                 db.execute('CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, data TEXT)')
+                db.execute('CREATE TABLE IF NOT EXISTS printer_copies(archive_id TEXT,path TEXT,data TEXT,verified REAL,PRIMARY KEY(archive_id,path))')
                 for row in db.execute('SELECT id,data FROM jobs').fetchall():
                     job=json.loads(row[1])
                     if job['state'] not in TERMINAL:
@@ -85,7 +86,8 @@ class Archive:
 
     def jobs(self):
         with self.db() as db:
-            rows=[json.loads(r[0]) for r in db.execute('SELECT data FROM jobs ORDER BY rowid DESC LIMIT 30')]
+            rows=[json.loads(r[0]) for r in db.execute('SELECT data FROM jobs ORDER BY rowid DESC LIMIT 200')]
+        rows=[r for r in rows if not r.get('parent')][:30]
         return [dict(self.live.get(r['id'],r)) for r in rows]
 
     def entries(self):
@@ -96,6 +98,35 @@ class Archive:
         with self.db() as db:row=db.execute('SELECT * FROM files WHERE id=?',(key,)).fetchone()
         if row is None:raise ValueError('Archivdatei nicht mehr vorhanden.')
         return dict(row)
+
+    def local_entry(self, key):
+        row=self.entry(key)
+        return dict(path='/nas-archive/'+key+'/'+row['name'],name=row['name'],size=row['size'],modified=row['sha256'])
+
+    def from_local_entry(self, entry):
+        parts=str(entry.get('path','')).split('/')
+        if len(parts)!=4 or parts[1]!='nas-archive':raise ValueError('Ungültige lokale Archivauswahl.')
+        if entry!=self.local_entry(parts[2]):raise ValueError('Archivdatei wurde geändert oder entfernt.')
+        return parts[2]
+
+    def locations(self, key):
+        row=self.entry(key);original=json.loads(row['source'])
+        with self.db() as db:copies=[json.loads(r[0]) for r in db.execute('SELECT data FROM printer_copies WHERE archive_id=?',(key,))]
+        return [original]+[e for e in copies if e['path']!=original['path']]
+
+    def compare_locations(self, printer, known_folders):
+        by_path={e['path']:e for e in printer};archives=self.entries();printer_marks={e['path']:[] for e in printer};archive_marks={}
+        for row in archives:
+            copies=self.locations(row['id']);exact=[];changed=[]
+            for entry in copies:
+                actual=by_path.get(entry['path'])
+                if actual:
+                    matching=actual==entry
+                    (exact if matching else changed).append(actual['path'])
+                    printer_marks[actual['path']].append(dict(id=row['id'],match=matching))
+            unknown=any(str(Path(e['path']).parent) not in known_folders for e in copies)
+            archive_marks[row['id']]=dict(state='both' if exact else 'different' if changed else 'unknown' if unknown else 'archive_only',paths=exact+changed)
+        return printer_marks,archive_marks
 
     def opened(self, key):
         self.entry(key);self.check_root()
@@ -109,6 +140,10 @@ class Archive:
             job.update(values)
             self.live[job['id']]=dict(job)
             with self.db() as db:db.execute('INSERT OR REPLACE INTO jobs VALUES (?,?)',(job['id'],json.dumps(job)))
+            if job.get('parent') and job['parent'] in self.live:
+                parent=dict(self.live[job['parent']])
+                self.update(parent,bytes=parent.get('completed_bytes',0)+min(job.get('bytes',0),job.get('total',0)),
+                    phase=str(parent.get('file_index',1))+'/'+str(parent['file_count'])+' · '+job['phase'])
 
     def job(self, key):
         with self.lock:
@@ -135,6 +170,65 @@ class Archive:
             self.events.pop(job['id'],None)
             self.storage.lock.release();raise
         return dict(job)
+
+    def start_batch(self, action, items, folder='/cache'):
+        if action not in ('copy','move','remove','restore') or not 1<=len(items)<=50:
+            raise ValueError('Bitte 1 bis 50 Dateien auswählen.')
+        if folder not in ('/','/cache','/model'):raise ValueError('Nicht erlaubtes Zielverzeichnis.')
+        if not self.status()['available']:raise ValueError('NAS-Archiv nicht verfügbar.')
+        entries=[json.loads(self.entry(key)['source']) for key in items] if action in ('remove','restore') else items
+        if any(not isinstance(e,dict) or set(e)!=set(('path','name','size','modified')) for e in entries):
+            raise ValueError('Ungültige Dateiauswahl.')
+        if len(set(items) if action=='restore' else {e['path'] for e in entries})!=len(entries):raise ValueError('Doppelte Quelldateien ausgewählt.')
+        if not self.storage.lock.acquire(False):raise ValueError('Datei- oder Steckdosenoperation läuft.')
+        job=dict(id=uuid.uuid4().hex,action=action,state='running',phase='Gesamte Auswahl prüfen',
+            bytes=0,total=sum(e['size'] for e in entries),created=time.time(),error=None,result=[],
+            file_count=len(entries),file_index=0,completed_files=0,completed_bytes=0)
+        try:
+            self.events[job['id']]=threading.Event();self.update(job)
+            threading.Thread(target=self.run_batch,args=(job,items,entries,folder),daemon=True,name='nas-archive-batch').start()
+        except BaseException:
+            self.events.pop(job['id'],None);self.storage.lock.release();raise
+        return dict(job)
+
+    def run_batch(self, job, items, entries, folder='/cache'):
+        results=[];completed_bytes=0
+        try:
+            self.check(job)
+            # Validate every source/dependency before the first operation. Each child revalidates again.
+            with self.storage.connection() as ftp:
+                for entry in entries:
+                    self.check(job)
+                    if job['action']=='restore':continue
+                    self.checked(ftp,entry)
+                    if self.blocked(entry['name']):raise ValueError('Eine ausgewählte Datei ist durch einen Auftrag geschützt.')
+            if job['action'] in ('copy','move') and shutil.disk_usage(self.root).free<job['total']+16*1024*1024:
+                raise ValueError('Nicht genug freier Archivspeicher für die gesamte Auswahl.')
+            for index,entry in enumerate(entries):
+                self.check(job)
+                self.update(job,file_index=index+1,completed_bytes=completed_bytes)
+                child=dict(id=uuid.uuid4().hex,parent=job['id'],action=job['action'],state='running',phase='Prüfung',
+                    bytes=0,total=entry['size'],created=time.time(),error=None,result=None)
+                self.events[child['id']]=self.events[job['id']]
+                self.run(child,entry if job['action'] in ('copy','move') else None,
+                         items[index] if job['action'] in ('remove','restore') else None,folder,release_lock=False)
+                if child['state']!='completed':
+                    self.update(job,state=child['state'],error=child.get('error') or 'Teilvorgang nicht bestätigt.',
+                                result=list(results),completed_files=len(results),bytes=completed_bytes,
+                                phase=str(len(results))+'/'+str(len(entries))+' Dateien bestätigt; Stapel gestoppt. Rest nicht bearbeitet.')
+                    return
+                results.append(child['result']);completed_bytes+=entry['size']
+                self.update(job,result=list(results),completed_files=len(results),completed_bytes=completed_bytes,bytes=completed_bytes)
+            suffix={'remove':'Originale entfernt, Archivdateien erhalten.','restore':'Wiederhergestellt mit neuen eindeutigen Namen; vor dem Druck AMS und Material prüfen.'}.get(job['action'],'Verifiziert archiviert; Originale bleiben bis zur gesonderten Bestätigung erhalten.')
+            self.update(job,state='completed',phase=str(len(results))+'/'+str(len(entries))+' Dateien bestätigt. '+suffix)
+        except InterruptedError:
+            self.update(job,state='cancelled',result=list(results),completed_files=len(results),error='Stapel abgebrochen. Bereits bestätigte Ergebnisse bleiben erhalten; keine automatische Wiederholung.')
+        except Exception as exc:
+            message=str(exc) if isinstance(exc,ValueError) else 'Stapel nicht bestätigt. Ergebnis vor erneutem Versuch prüfen.'
+            try:self.update(job,state='failed',result=list(results),completed_files=len(results),error=message)
+            except (OSError,ValueError,sqlite3.Error):pass
+        finally:
+            self.storage.lock.release();self.events.pop(job['id'],None)
 
     def listing(self, ftp, folder):
         if folder not in self.video_folders:return self.storage.listing(ftp,folder)
@@ -172,7 +266,7 @@ class Archive:
         ftp.retrbinary('RETR '+path,chunk,blocksize=CHUNK)
         return size,digest.hexdigest()
 
-    def run(self, job, entry, key, folder):
+    def run(self, job, entry, key, folder, release_lock=True):
         temp=None;remote_temp=None;ftp=None
         try:
             self.check(job)
@@ -212,7 +306,8 @@ class Archive:
                         if file_hash(file)!=archived['sha256']:raise ValueError('Archiv beschädigt; Original bleibt erhalten.')
                     self.checked(ftp,entry);self.update(job,total=entry['size'],phase='Original erneut verifizieren')
                     if self.remote_hash(ftp,entry['path'],job)!=(archived['size'],archived['sha256']):raise ValueError('Original geändert; keine Löschung.')
-                    self.check(job);self.checked(ftp,entry)
+                    self.check(job)
+                    self.checked(ftp,entry)
                     if self.blocked(entry['name']):raise ValueError('Original wird von offenem Auftrag benötigt.')
                     self.update(job,phase='Entfernen wird angefragt')
                     ftp.delete(entry['path'])
@@ -247,6 +342,7 @@ class Archive:
                     row=next((r for r in self.storage.listing(ftp,folder) if r['path']==target),None)
                     if not row or row['size']!=archived['size'] or self.remote_hash(ftp,target,job)!=(archived['size'],archived['sha256']):
                         raise ValueError('Veröffentlichte Datei nicht bestätigt. Druckerliste prüfen; keine automatische Wiederholung.')
+                    with self.db() as db:db.execute('INSERT OR REPLACE INTO printer_copies VALUES (?,?,?,?)',(key,target,json.dumps(row),time.time()))
                     self.update(job,result=target,phase='Wiederhergestellt mit eindeutigem Archivnamen. Geslicte Datei: AMS, Material und Druckerprofil vor Druckstart prüfen.')
             self.update(job,state='completed')
         except InterruptedError:
@@ -265,16 +361,39 @@ class Archive:
                 try:
                     with self.storage.connection() as cleanup:cleanup.delete(remote_temp)
                 except Exception:pass
-            self.storage.lock.release()
+            if release_lock:self.storage.lock.release()
             self.events.pop(job['id'],None)
 
 
-def register_archive(app, archive, decode, signer):
+def register_archive(app, archive, decode, signer, preview_url=lambda entry:None):
     @app.get('/api/storage/archive')
     def archive_list():
         status=archive.status()
         if not status['available']:return jsonify(status),503
-        return jsonify(**status,files=archive.entries(),jobs=archive.jobs())
+        files=archive.entries()
+        for row in files:
+            entry=archive.local_entry(row['id'])
+            row['file']=dict(entry,token=signer().dumps(entry),location='archive',archive_id=row['id'],created=row['created'],original=row['original'],source_path=json.loads(row['source'])['path'],preview_url=preview_url(entry))
+        return jsonify(**status,files=files,jobs=archive.jobs())
+
+    @app.get('/api/storage/locations')
+    def storage_locations():
+        if not archive.status()['available']:return jsonify(error='NAS-Archiv nicht verfügbar.'),503
+        if not archive.storage.lock.acquire(False):return jsonify(error='Dateioperation läuft. Abgleich später aktualisieren.'),409
+        try:
+            rows=[];known=[]
+            with archive.storage.connection() as ftp:
+                for folder in ('/','/cache','/model'):
+                    try:current=archive.storage.listing(ftp,folder)
+                    except Exception:continue
+                    rows.extend(current);known.append(folder)
+            if not known:return jsonify(error='Drucker nicht erreichbar; Archiv bleibt bedienbar, Druckerbestand unbestätigt.'),503
+            marks,archived=archive.compare_locations(rows,known)
+            for row in rows:
+                entry=dict(row);row.update(token=signer().dumps(entry),location='printer',preview_url=preview_url(entry),blocked=archive.blocked(entry['name']),archive_matches=marks.get(entry['path'],[]))
+            return jsonify(files=rows,archived=archived,known_folders=known,checked_at=time.time())
+        except Exception:return jsonify(error='Speicherortabgleich nicht bestätigt. Keine Abwesenheit daraus ableiten.'),503
+        finally:archive.storage.lock.release()
 
     @app.get('/api/storage/videos')
     def archive_videos():
@@ -294,10 +413,13 @@ def register_archive(app, archive, decode, signer):
             action=request.form.get('action')
             if action=='remove' and request.form.get('confirm')!='remove-verified-original':raise ValueError('Originalentfernung ausdrücklich bestätigen.')
             if action in ('copy','move'):
-                # Same signed source identity as the printer list, including allowlisted videos.
-                entry=signer().loads(request.form.get('file',''),max_age=900)
-                if not isinstance(entry,dict) or set(entry)!=set(('path','name','size','modified')):raise ValueError('Ungültige Dateiauswahl.')
-                job=archive.start(action,entry=entry)
+                tokens=request.form.getlist('files') or [request.form.get('file','')]
+                if not 1<=len(tokens)<=50:raise ValueError('Bitte 1 bis 50 Dateien auswählen.')
+                entries=[signer().loads(token,max_age=900) for token in tokens]
+                if any(not isinstance(e,dict) or set(e)!=set(('path','name','size','modified')) for e in entries):raise ValueError('Ungültige Dateiauswahl.')
+                job=archive.start_batch(action,entries) if len(entries)>1 else archive.start(action,entry=entries[0])
+            elif action in ('remove','restore') and request.form.getlist('ids'):
+                job=archive.start_batch(action,request.form.getlist('ids'),folder=request.form.get('folder','/cache'))
             else:job=archive.start(action,key=request.form.get('id'),folder=request.form.get('folder','/cache'))
             return jsonify(job=job),202
         except Exception:return jsonify(error='Archivauftrag nicht angenommen. Auswahl, Bestätigung und laufende Vorgänge prüfen.'),409

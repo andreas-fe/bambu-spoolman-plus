@@ -347,3 +347,10 @@ Rückbau am 28. November 2026 auf NAS produktiv abgeschlossen: `bambu-spoolman-p
 - Vollständige schnelle Linienansicht während Gesten für Modelle über 300.000 Segmenten; danach wieder vollständige Oberflächen. Keine Druckbahnen entfernt.
 - Stabile Grafikpuffergröße bei großen Modellen, Schichtbegrenzung im Vertex-Shader und höhere nutzbare Tiefenauflösung gegen Darstellungsflackern.
 - Schichtliste ohne temporäres Array mit einem Eintrag je Druckbahn aufgebaut.
+
+## 2026-11-29 · Archiv-Mehrfachauswahl und gemeinsame Quellenansicht
+
+- Stapelkopie, zweistufiges Verschieben, Restore und vorhandenes Mehrfachlöschen mit Mengenbestätigung/Teilfehlermeldung geprüft.
+- Reiter Drucker/NAS-Archiv/Beide; Quellenhintergründe Blau/Grün plus Beschriftung. NAS-Dateien mit lokalen Details, Vorschaubild und 3D.
+- Datierter Speicherortvergleich ohne unbestätigte Hashbehauptung; Wiederherstellungsorte additiv im Archivindex.
+- 345 isolierte Tests und synthetische Desktop-/Mobile-Browserprüfung bestanden; Deploymentnachweis im Projektstand.

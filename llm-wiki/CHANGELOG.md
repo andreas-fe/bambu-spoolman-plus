@@ -100,3 +100,10 @@ Produktiven Rückbau dokumentiert: neuer Hauptcontainer läuft gesund, Tunnel-Cl
 - Pfadabweichung `/p` gegenüber `/pwa/`, überholte Abschaltwartezeit im älteren Architekturtext und noch unbestätigte Geräte-/Deploymentprüfungen festgehalten.
 - Lokaler Test: `python -m pytest -q -p no:cacheprovider tests/test_bridge.py -k 'mobile or pwa'` mit vorhandener Workspace-Umgebung: **3 bestanden, 126 abgewählt**. Kein vollständiger Regressionstest, keine neue Browser-/Hardware-/NAS-Prüfung.
 - Alle relativen Markdownlinks einschließlich Überschriftenanker sowie Erreichbarkeit der Wikiseiten geprüft. 123 bestehende Dateien per SHA-256 vor/nach verglichen: 122 unverändert; ausschließlich DEPLOYMENT.md wurde parallel außerhalb dieser Aufgabe aktualisiert (siehe PROJECT_STATE). Durch diese Aufgabe nur AGENTS.md und llm-wiki-Dateien hinzugefügt; keine Credentials übernommen, kein Commit oder Deployment.
+
+## 2026-11-29 · Archiv-Mehrfachauswahl und gemeinsame Quellenansicht
+
+- Stapelkopie, zweistufiges Verschieben, Restore und vorhandenes Mehrfachlöschen mit Mengenbestätigung/Teilfehlermeldung geprüft.
+- Reiter Drucker/NAS-Archiv/Beide; Quellenhintergründe Blau/Grün plus Beschriftung. NAS-Dateien mit lokalen Details, Vorschaubild und 3D.
+- Datierter Speicherortvergleich ohne unbestätigte Hashbehauptung; Wiederherstellungsorte additiv im Archivindex.
+- 345 isolierte Tests und synthetische Desktop-/Mobile-Browserprüfung bestanden; Deploymentnachweis im Projektstand.

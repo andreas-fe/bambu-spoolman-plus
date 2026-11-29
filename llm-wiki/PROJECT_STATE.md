@@ -1,5 +1,11 @@
 # Projektstand
 
+## 2026-11-29 · Mehrfacharchivierung und gemeinsame Dateiansicht (lokal geprüft)
+
+Mehrfachkopieren/-verschieben/-wiederherstellen mit Mengenbestätigung, Dateizähler, Gesamtsperre und transparenten Teilfehlern implementiert. Bestehendes Mehrfachlöschen geprüft; Umbenennen bleibt einzeln. Gemeinsame Quellenreiter Drucker/NAS-Archiv/Beide, blaue/grüne Hintergründe plus Text, lokale NAS-Details/Vorschaubild/Platten/3D ohne Druckerzugriff; kein direkter NAS-Druckstart. Speicherortvergleich nennt Metadatenabgleich, Zeit und unbekannte/offline Zustände ausdrücklich. Additive Archivindex-Tabelle für bestätigte Wiederherstellungsorte; kein Inventarschemawechsel.
+
+345 Tests lokal, synthetische Desktop-/Mobile-Prüfung einschließlich Zwei-Phasen-Mehrfachverschieben erfolgreich. Bestehender produktiver Archivstand noch `nas-archive-20261129`, neuer Kandidat `nas-browser-20261129`; aktuelle Archivdatei und Index bereits separat gesichert und Testrestore bestätigt. Tatsächlichen Deploymentnachweis anschließend ergänzen. Quellen: [Dateiansicht](../bridge/storage_browser_ui.py), [Archiv](../bridge/nas_archive.py), [Bedienung](../docs/nas-archive.md).
+
 ## 2026-11-29 · NAS-Archiv und geprüfte Geräteoptimierungen produktiv
 
 `bambu-spoolman-plus:nas-archive-20261129` läuft gesund; vollständiger Bridge-Quellstand per SHA-256 bestätigt. Quellcode-Commit `c292a34` auf dem erweiterten Draft-PR #3; ursprünglicher lokaler Branch/HEAD und alle vorbestehenden uncommitteten Änderungen erhalten. Anfangsblocker Offline-Drucker nach Einschalten durch den Betreiber aufgehoben: bestehende MQTT-Verbindung frisch `IDLE`, Heizsollwerte und AMS-/RFID-Status 0, keine aktive Sonderphase. Ein begrenzter rein lesender Zusatzlistener bestätigte diese Felder und wurde danach beendet; keine zweite permanente Verbindung.

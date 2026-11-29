@@ -95,6 +95,8 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
         try:entry=signer().loads(token,max_age=900)
         except BadSignature:raise ValueError('Dateiauswahl abgelaufen. Liste neu laden.')
         if not isinstance(entry,dict) or set(entry)!=set(('path','name','size','modified')):raise ValueError('Ungültige Dateiauswahl.')
+        if entry['path'].startswith('/nas-archive/'):
+            storage.archive.from_local_entry(entry);return entry
         folder=str(PurePosixPath(entry['path']).parent)
         if safe_file(folder,entry['name'])!=entry['path']:raise ValueError('Ungültiger Dateipfad.')
         return entry
@@ -106,7 +108,7 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
     from .nas_archive import Archive, register_archive
     storage.archive=Archive(os.getenv('NAS_ARCHIVE_DIR'),storage,refresh_idle,blocked,
         video_folders=os.getenv('NAS_ARCHIVE_VIDEO_FOLDERS','').split(','))
-    register_archive(app,storage.archive,decode,signer)
+    register_archive(app,storage.archive,decode,signer,lambda entry:url_for('cached_storage_preview',file=signer().dumps(entry),v=2) if matching_cached_image(entry) else None)
     def matching_cached_image(entry):
         hit=cache.get(entry)
         if hit:return hit
@@ -166,9 +168,17 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
         if not storage.lock.acquire(False):return jsonify(error='Dateizugriff läuft bereits.'),409
         try:
             entry=decode(request.form.get('file'))
-            if not refresh_idle():return jsonify(error='Vorschauen bitte im bestätigten Leerlauf laden.'),409
+            local=entry['path'].startswith('/nas-archive/')
+            if not local and not refresh_idle():return jsonify(error='Vorschauen bitte im bestätigten Leerlauf laden.'),409
             if not entry['name'].lower().endswith('.3mf'):raise ValueError('Für reine G-Code-Dateien liegt keine Modellvorschau vor.')
-            image,mime=storage.preview_image(entry);cache.put(entry,image,mime)
+            if local:
+                key=storage.archive.from_local_entry(entry)
+                from .nas_archive import file_hash
+                with storage.archive.opened(key) as file:
+                    if file_hash(file)!=entry['modified']:raise ValueError('Archiv-Prüfsumme abweichend.')
+                    file.seek(0);image,mime=streamed_thumbnail(file.read)
+            else:image,mime=storage.preview_image(entry)
+            cache.put(entry,image,mime)
             return Response(image,mimetype=mime,headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
         except ValueError as exc:return jsonify(error=str(exc)),400
         except (OSError,ftplib.Error):return jsonify(error='Vorschaubild konnte nicht vom Drucker gelesen werden. Verbindung prüfen und im Leerlauf erneut versuchen.'),503
@@ -185,6 +195,7 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
             if time.monotonic()>deadline:raise ValueError('Zeitlimit erreicht. Löschvorgang gestoppt; Dateiliste aktualisieren.')
         try:
             entries=[decode(t) for t in tokens]
+            if any(e['path'].startswith('/nas-archive/') for e in entries):raise ValueError('Nur ausdrücklich ausgewählte Druckeroriginale können hier gelöscht werden.')
             if len({e['path'] for e in entries})!=len(entries):raise ValueError('Doppelte Dateiauswahl.')
             with storage.connection() as ftp:
                 # Validate the entire selection before the first irreversible command.
@@ -223,11 +234,11 @@ async function loadFiles(){if(busy)return;setFileBusy(true);byId('delete-review'
 function fileDate(text){const year=new Date().getFullYear();let date=new Date(text+(text.includes(':')?' '+year:''));if(text.includes(':')&&date>Date.now()+172800000)date.setFullYear(year-1);return date.getTime()||0}
 function renderFiles(){const rows=filteredFiles();byId('file-rows').closest('.scroll').classList.toggle('file-cards',byId('file-view').value==='cards');rows.sort((a,b)=>byId('file-sort').value==='size'?b.size-a.size:byId('file-sort').value==='modified'?fileDate(b.modified)-fileDate(a.modified):a.name.localeCompare(b.name));const body=byId('file-rows');body.replaceChildren();for(const file of rows){const tr=document.createElement('tr'),pick=document.createElement('td'),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=selected.has(file.token);checkbox.disabled=busy||!!file.blocked;checkbox.setAttribute('aria-label',file.name+' auswählen');checkbox.onchange=()=>{checkbox.checked?selected.add(file.token):selected.delete(file.token);byId('delete-review').hidden=true;byId('delete-files').disabled=busy||!selected.size};pick.append(checkbox);tr.append(pick);for(const value of [file.name,sizeLabel(file.size),file.modified]){const td=document.createElement('td');td.textContent=value;tr.append(td)}const action=document.createElement('td');action.className='file-preview-controls';action.dataset.fileToken=file.token;if(file.blocked){const hint=document.createElement('p');hint.textContent=file.blocked;hint.className='muted small';action.append(hint)}if(file.name.toLowerCase().endsWith('.3mf')){if(file.preview_url){const image=document.createElement('img');image.className='file-preview';image.loading='lazy';image.src=file.preview_url;image.alt='Modellvorschau: '+file.name;image.onclick=()=>previewFile(file);action.append(image)}const details=document.createElement('button');details.className='secondary';details.textContent='Details & Drucken …';details.disabled=busy;details.onclick=()=>showFileDetails(file);action.append(details);const button=document.createElement('button');button.className='secondary';button.textContent=file.preview_url?'Vorschau öffnen':'Vorschau laden';button.disabled=busy;button.onclick=()=>previewFile(file);action.append(button)}else{const text=document.createElement('span');text.textContent='Keine Modellvorschau in reinem G-Code';text.className='muted small';action.append(text);const history=document.createElement('button');history.className='secondary';history.textContent='Historie';history.onclick=()=>showFileDetails(file);action.append(history)}const rename=document.createElement('button');rename.className='quiet';rename.textContent='Umbenennen …';rename.disabled=busy||!!file.blocked;rename.onclick=()=>reviewFileRename(file);action.append(rename);tr.append(action);body.append(tr)}byId('file-count').textContent=rows.length+' von '+files.length+' Dateien · '+sizeLabel(rows.reduce((n,f)=>n+f.size,0))+' im Filter · '+selected.size+' ausgewählt · '+sizeLabel(files.filter(f=>selected.has(f.token)).reduce((n,f)=>n+f.size,0))+' zur Löschung ausgewählt';if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.textContent='Keine passenden Druckdateien in diesem Bereich.';tr.append(td);body.append(tr)}queueVisiblePreviews()}
 async function previewFile(file,open=true){if(busy)return;setFileBusy(true);statusFiles('Vorschau wird geladen …');try{const r=await fileFetch('/storage/preview',{method:'POST',body:new URLSearchParams({file:file.token,csrf_token:csrf})});if(!r.ok){if(r.status===409||r.status===503)byId('auto-previews').checked=false;const d=await r.json();throw Error(d.error)}const blob=await r.blob();file.preview_url='/storage/thumbnail?v=2&file='+encodeURIComponent(file.token);if(open){closePreview();previewURL=URL.createObjectURL(blob);byId('preview-image').src=previewURL;byId('preview-name').textContent=file.name;previewModelFile=file;byId('preview-dialog').showModal()}statusFiles('Modellvorschau im App-Cache gespeichert.')}catch(e){statusFiles(e.message)}finally{setFileBusy(false);renderFiles()}}
-function queueVisiblePreviews(){if(previewObserver)previewObserver.disconnect();if(!byId('auto-previews').checked||busy)return;previewObserver=new IntersectionObserver(entries=>{for(const e of entries){if(!e.isIntersecting||busy)continue;const file=files.find(f=>f.token===e.target.dataset.fileToken);if(!file||file.preview_url||!file.name.toLowerCase().endsWith('.3mf'))continue;const key=[file.path,file.size,file.modified].join('|');if(attemptedPreviews.has(key))continue;attemptedPreviews.add(key);previewFile(file,false);break}});document.querySelectorAll('[data-file-token]').forEach(node=>previewObserver.observe(node))}
+function queueVisiblePreviews(){if(previewObserver)previewObserver.disconnect();if(!byId('auto-previews').checked||busy)return;previewObserver=new IntersectionObserver(entries=>{for(const e of entries){if(!e.isIntersecting||busy)continue;const file=browserFiles().find(f=>f.token===e.target.dataset.fileToken);if(!file||file.preview_url||!file.name.toLowerCase().endsWith('.3mf'))continue;const key=[file.path,file.size,file.modified].join('|');if(attemptedPreviews.has(key))continue;attemptedPreviews.add(key);previewFile(file,false);break}});document.querySelectorAll('[data-file-token]').forEach(node=>previewObserver.observe(node))}
 async function clearImageCache(){if(busy||!confirm('Nur App-Vorschaubilder und 3D-Druckwege aus dem Cache entfernen? Druckerdateien und Buchungen bleiben erhalten.'))return;byId('auto-previews').checked=false;setFileBusy(true);try{const r=await fileFetch('/storage/preview-cache/clear',{method:'POST',body:new URLSearchParams({csrf_token:csrf,confirm:'clear-previews'})}),d=await r.json();if(!r.ok)throw Error(d.error);closePreview();attemptedPreviews.clear();setFileBusy(false);await loadFiles();statusFiles(d.message)}catch(e){statusFiles(e.message)}finally{setFileBusy(false)}}
 function closePreview(){resetPreviewModel();byId('preview-dialog').close();byId('preview-image').removeAttribute('src');if(previewURL)URL.revokeObjectURL(previewURL);previewURL=null}
 byId('preview-dialog').addEventListener('cancel',closePreview);
-function reviewDelete(){if(busy)return;reviewed=files.filter(f=>selected.has(f.token)&&!f.blocked);const list=byId('delete-names');list.replaceChildren();for(const file of reviewed){const li=document.createElement('li');li.textContent=file.name+' · '+sizeLabel(file.size);list.append(li)}byId('delete-ack').checked=false;byId('delete-review').hidden=false;byId('delete-review').scrollIntoView({behavior:'smooth'})}
+function reviewDelete(){if(busy)return;if(browserFiles().some(f=>selected.has(f.token)&&f.location==='archive')){statusFiles('Zum Löschen nur Druckeroriginale auswählen. NAS-Dateien bleiben erhalten.');return}reviewed=browserFiles().filter(f=>selected.has(f.token)&&!f.blocked);byId('delete-review').querySelector('h2').textContent='Achtung: '+reviewed.length+' Datei(en) auf dem Drucker endgültig löschen?';const list=byId('delete-names');list.replaceChildren();for(const file of reviewed){const li=document.createElement('li');li.textContent=file.name+' · '+sizeLabel(file.size);list.append(li)}byId('delete-ack').checked=false;byId('delete-review').hidden=false;byId('delete-review').scrollIntoView({behavior:'smooth'})}
 async function deleteFiles(){if(busy||!reviewed.length)return;let outcome='';if(!byId('delete-ack').checked){statusFiles('Bitte die endgültige Löschung der aufgeführten Dateien bestätigen.');return}setFileBusy(true);try{const body=new URLSearchParams({confirm:'delete-selected',csrf_token:csrf});reviewed.forEach(f=>body.append('files',f.token));const r=await fileFetch('/storage/delete',{method:'POST',body});const d=await r.json();if(!r.ok)throw Error((d.error||'Löschen fehlgeschlagen.')+(d.deleted?.length?' Bereits gelöscht: '+d.deleted.length+'.':''));byId('delete-review').hidden=true;outcome=d.message}catch(e){outcome=e.message+' Dateiliste wurde erneut gelesen.'}finally{setFileBusy(false);selected.clear();byId('delete-review').hidden=true;await loadFiles();statusFiles(outcome)}}
 document.addEventListener('DOMContentLoaded',loadFiles);
 </script>
@@ -237,3 +248,6 @@ from .storage_ui import EXTRA
 PAGE += EXTRA
 from .nas_archive_ui import ARCHIVE_PANEL
 PAGE += ARCHIVE_PANEL
+
+from .storage_browser_ui import BROWSER
+PAGE += BROWSER

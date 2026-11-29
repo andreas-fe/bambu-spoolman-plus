@@ -6,23 +6,37 @@ Stand: 29. November 2026. Produktiv bereitgestellt auf Basis des geprüften und 
 
 Desktop `/storage` und mobile PWA `/pwa/storage` behalten Dateifilter, Sortierung, Bild-/3D-Vorschau, Druckplattenwahl, Filamentvorprüfung, Druckstart und Umbenennen. Das NAS-Archiv ergänzt dieselbe Ansicht, dieselben Sitzungs-/CSRF-Regeln und denselben FTPS-Client mit gemeinsamer Zugriffssperre. Es ist kein Ersatz für den Druckerspeicher und kein Spulen-/Inventararchiv.
 
+### Gemeinsame Ansicht und Speicherortvergleich
+
+Die Reiter **Drucker**, **NAS-Archiv** und **Beide** verwenden dieselbe Liste/Kachelansicht, Suche und Sortierung. In „Beide“ sind Druckerzeilen blau und Archivzeilen grün hinterlegt; Quellenbeschriftung und Randmarkierung bleiben unabhängig von der Farbe verständlich. Archivdatum ersetzt dort die Druckerzeitangabe. Ursprünglicher Gerätepfad und zuletzt bestätigter Originalstatus bleiben sichtbar.
+
+NAS-3MF nutzen denselben Vorschau-, Platten-, Metadaten- und interaktiven 3D-Leser. Sie werden lokal aus dem Archiv geprüft, auch bei ausgeschaltetem Drucker; kein FTPS-Download nötig. Dieselben Größen-/Modellgrenzen wie beim Druckerspeicher gelten. Ein direkter Druckstart aus dem NAS ist gesperrt: erst zurückübertragen und anschließend die vorhandene aktuelle Druck-/AMS-/Materialvorprüfung verwenden. Die Historie bleibt namensbasiert und beweist keine Identität gleichnamiger Dateien.
+
+**Speicherorte abgleichen** liest die erlaubten Druckerverzeichnisse. „Auch im Archiv/auf Drucker“ bedeutet: gespeicherter Pfad, Name, Größe und Druckerzeitangabe passen; es erfolgt dabei **kein neuer Inhalts-/Hashvergleich**. Abweichende Versionen sind als ungeprüft markiert. Fehlgeschlagene/fehlende Verzeichnisse und Offline bleiben unbekannt. „Nur Archiv an bekannten Speicherorten“ schließt umbenannte oder extern verschobene Kopien nicht aus. Zeitpunkt sichtbar; Dateiaktionen invalidieren den Abgleich. Wiederhergestellte eindeutige Namen werden zusätzlich im Archivindex `printer_copies` gespeichert. Bereits vorhandene Archive funktionieren ohne Rückmigration weiter.
+
 ### Kopieren und Verschieben
 
-1. Im Druckerspeicher das passende Verzeichnis öffnen und genau eine Datei auswählen.
+1. Im Druckerspeicher das passende Verzeichnis öffnen und 1 bis 50 Dateien auswählen.
 2. **Auswahl ins Archiv kopieren** erhält das Druckeroriginal. **Auswahl ins Archiv verschieben** führt zunächst dieselbe gesicherte Kopie aus.
-3. Den Hintergrundauftrag mit Phase und Bytefortschritt verfolgen. Schließen der Seite beendet keinen Serverauftrag. Nach erneutem Öffnen wird ein noch laufender Job wieder angezeigt.
+3. Die Mengenbestätigung lesen. Den Hintergrundauftrag mit Dateizähler, Phase und gesamtem Bytefortschritt verfolgen. Schließen der Seite beendet keinen Serverauftrag. Nach erneutem Öffnen wird ein noch laufender Job wieder angezeigt.
 4. Erst nach vollständigem Download, bestätigter Größe, erneutem Quellvergleich, vollständigem zweitem Quell-Hash und lokalem SHA-256-Vergleich wird die Datei atomar als fertiges Archiv veröffentlicht.
-5. Zum Verschieben anschließend am verifizierten Archiveintrag **Druckeroriginal entfernen** ausdrücklich bestätigen. Archivhash, Originalhash, Quelle, Leerlauf und Auftragsabhängigkeiten werden erneut geprüft. Eine Kopie allein löst nie eine Löschung aus.
+5. Zum Verschieben anschließend das Entfernen aller verifiziert archivierten Originale mit einer zweiten Mengenbestätigung ausdrücklich bestätigen. Alternativ im Reiter NAS-Archiv die gewünschten Einträge markieren und **Druckeroriginale der Archivauswahl entfernen** wählen. Archivhash, Originalhash, Quelle, Leerlauf und Auftragsabhängigkeiten werden erneut geprüft. Eine Kopie allein löst nie eine Löschung aus.
 
 Quellgröße, Name, Verzeichnis und Druckerzeitangabe gehören zur signierten Auswahl. Gleiche Namen oder gleich große unterschiedliche Dateien überschreiben einander nicht: Archive erhalten interne zufällige IDs. Die ursprüngliche Bezeichnung bleibt in den Metadaten und im Downloadnamen erhalten. Das Archiv zeigt als Originalstatus den letzten bestätigten Vorgang, keine erfundene aktuelle Existenzprüfung.
 
 ### Wiederherstellen
 
-Eine Druckdatei im Archiv wählen, Ziel `/cache`, `/model` oder `/` bewusst festlegen und bestätigen. Zur Vermeidung von Kollisionen erhält sie einen neuen Namen mit `-archiv-<zufällige-ID>`; `.gcode.3mf` bleibt als vollständige Endung erhalten. Bestehende Druckerdateien bleiben erhalten. Ein temporärer `.part`-Upload wird vollständig zurückgelesen und auf SHA-256 geprüft, anschließend umbenannt und nochmals anhand der Liste, Größe und vollständigen Prüfsumme bestätigt. Erst dann ist der Auftrag erfolgreich und die normale Druckerliste wird neu geladen.
+Eine oder mehrere Druckdateien im Archiv markieren, Mengenbestätigung lesen, Ziel `/cache`, `/model` oder `/` bewusst festlegen und bestätigen. Zur Vermeidung von Kollisionen erhält sie einen neuen Namen mit `-archiv-<zufällige-ID>`; `.gcode.3mf` bleibt als vollständige Endung erhalten. Bestehende Druckerdateien bleiben erhalten. Ein temporärer `.part`-Upload wird vollständig zurückgelesen und auf SHA-256 geprüft, anschließend umbenannt und nochmals anhand der Liste, Größe und vollständigen Prüfsumme bestätigt. Erst dann ist der Auftrag erfolgreich und die normale Druckerliste wird neu geladen.
 
 Eine wiederhergestellte `.gcode.3mf` ist bereits geslict. Trotzdem aktuelle AMS-Belegung, Material, Düse und Druckerprofil über die vorhandene Vorprüfung prüfen. Wiederherstellung löst keinen Druck und keine AMS-Änderung aus. Reine `.gcode`-Dateien können übertragen werden, haben aber weiterhin keine 3MF-Platten-/Modellvorschau.
 
 Der FTP-Server bietet keine portable atomare „Umbenennen, aber niemals ersetzen“-Operation gegenüber anderen externen Clients. Die App serialisiert ihre eigenen Operationen, prüft Kollisionen und verwendet deshalb neue nicht vorhersagbare Namen statt des Originalnamens. Während eines Transfers keine konkurrierenden Uploads, Umbenennungen oder Löschungen über andere Programme durchführen. Die App kann fremde Clients und physische Bedienung nicht sperren.
+
+### Stapel, Teilfehler und Löschen
+
+Ein Stapel hält die gemeinsame Datei-/Stromsperre bis zum Ende, auch zwischen Dateien. Alle Quellen/Auftragsabhängigkeiten werden vor Beginn geprüft, jede einzelne Operation prüft unmittelbar erneut. Verarbeitung erfolgt nacheinander, nicht parallel. Bei Fehler/Abbruch stoppt der Rest; bestätigte Dateien bleiben erhalten, Anzahl und Fehler werden gezeigt. Keine automatische Wiederholung und kein Gesamtrollback bereits bestätigter Dateien. Verschieben bleibt immer Kopierphase plus getrennt bestätigte Entfernenphase. Ein Abbruch löst niemals selbst eine Löschung aus.
+
+Auch bestehendes **Auswahl löschen** verarbeitet mehrere Druckerdateien (1–50), mit Namensliste und Anzahl; Gesamtauswahl wird vor der ersten Löschung geprüft. NAS-Dateien werden dadurch nicht entfernt. Gemischte Quellen sind für Schreibaktionen gesperrt statt nur teilweise stillschweigend verarbeitet zu werden. Umbenennen bleibt bewusst eine Einzeldateiaktion. Timelapse-Dateien besitzen ebenfalls Checkboxen mit gemeinsamem Kopieren/Verschieben.
 
 ### Timelapse
 
@@ -88,3 +102,7 @@ Die aktivierte 30-Minuten-Abschaltung wurde als Countdown beobachtet, nicht durc
 Noch notwendige manuelle Funktionsnachweise bei Bedarf: reale FTPS-Rückübertragung einer ausdrücklich geeigneten Testdatei, Video-Kopie bei vorhandener Aufnahme, kompletter Licht-/Leerlaufabschaltzyklus und reale Smartphone-Bildschirmtastatur/Screenreader. Sie ersetzen nicht die bestandenen synthetischen Prüfungen und wurden nicht durch automatische Testbefehle erzwungen.
 
 Rollback: bisherigen Quellstand, Image und private Compose-/Umgebungskonfiguration wieder einsetzen. Aktuelle Inventardaten und neue Archivdateien nicht überschreiben oder löschen. Archivverzeichnis inklusive Index erhalten, auch wenn das alte Image es nicht darstellt. Vorhandene Backups sind geschützt und kein Bestandteil des Git-Repositories.
+
+## Erweiterungsprüfung 2026-11-29 · Mehrfachauswahl und gemeinsame Ansicht
+
+Lokal 345 isolierte Python-Tests bestanden; neue Fälle prüfen Stapelkopie/Move/Remove/Restore, Gesamtauswahlprüfung, Teilfehler, Abbruch, Interlock, mehrere Versionen desselben Ursprungs, Mehrfachlöschen sowie lokale NAS-Metadaten/Vorschau/3D ohne FTPS. Synthetische Chromium-Prüfung auf 1440×1000 und 390×844 bestätigt Mehrfachkopie/-wiederherstellung/-löschung, zweistufiges Mehrfachverschieben, Quellenreiter/-farben/-abgleich, lokale 3D-/Bildansicht, Videos und keinen horizontalen Überlauf. Keine produktive Datei für diese Tests gelöscht oder übertragen. Neuer Deployment-Kandidat `nas-browser-20261129`; tatsächliche Umschaltung separat im Betriebsnachweis dokumentieren.

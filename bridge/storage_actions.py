@@ -70,7 +70,22 @@ def register_actions(app,storage,decode,cache,refresh_idle,blocked,handlers,hist
             check(job)
             generation=archives.generation;key=cache.key(entry);data=archives.get(key)
             job['archive_reused']=data is not None
-            if data is None:
+            if data is None and entry['path'].startswith('/nas-archive/'):
+                if not 0<entry['size']<=MAX_ARCHIVE:raise ValueError('Dateidetails unterstützen Druckarchive bis 128 MiB.')
+                if not storage.lock.acquire(timeout=5):raise ValueError('Dateizugriff läuft bereits.')
+                acquired=True;data=tempfile.TemporaryFile()
+                archive_id=storage.archive.from_local_entry(entry)
+                import hashlib
+                digest=hashlib.sha256()
+                with storage.archive.opened(archive_id) as source:
+                    while True:
+                        check(job);block=source.read(65536)
+                        if not block:break
+                        data.write(block);digest.update(block);job['received']=data.tell()
+                        if data.tell()>entry['size']:raise ValueError('Archivdateigröße geändert.')
+                if data.tell()!=entry['size'] or digest.hexdigest()!=entry['modified']:raise ValueError('Archiv-Prüfsumme nicht bestätigt.')
+                storage.lock.release();acquired=False
+            elif data is None:
                 require_idle(job)
                 if not 0<entry['size']<=MAX_ARCHIVE:raise ValueError('Dateidetails unterstützen Druckarchive bis 128 MiB.')
                 ftp=storage.factory();job['_ftp']=ftp;check(job)
@@ -248,6 +263,7 @@ def register_actions(app,storage,decode,cache,refresh_idle,blocked,handlers,hist
         try:
             if not handlers:raise ValueError('Druckstart nicht eingerichtet.')
             entry=decode(request.form.get('file'));metadata=cached(entry)
+            if entry['path'].startswith('/nas-archive/'):raise ValueError('Archivdatei zuerst auf den Drucker übertragen und dort neu prüfen.')
             if metadata is None:raise ValueError('Zuerst Dateidetails vollständig laden.')
             choice=json.loads(request.form.get('choice','null'))
             result=handlers['prepare'](entry,metadata,choice)

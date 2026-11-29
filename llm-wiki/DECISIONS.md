@@ -41,3 +41,7 @@ Archiv separat persistent statt Erweiterung von Inventardatenbank/Previewcache. 
 ## 2026-11-29 · D13: Eigenständiges Einschalten bei Betriebsblocker
 
 Ausdrückliche Betreiberfreigabe im aktuellen Auftrag: Falls ein ausgeschalteter Drucker künftige Arbeiten verhindert, den vorhandenen autorisierten Einschaltweg selbstständig verwenden und Ergebnis bestätigen. In dieser Runde schaltete der Betreiber selbst ein. Kein pauschales Off-/Druck-/AMS-/Löschrecht und keine neue App-Autostartfunktion daraus abgeleitet; bestehende Interlocks/Bestätigungen bleiben erhalten.
+
+## D14 · Gemeinsame Dateioberfläche mit expliziter Quellen- und Evidenzkennzeichnung
+
+2026-11-29, Nutzerauftrag: Mehrfachauswahl für Archivaktionen, identische NAS-Details/Bild/3D und Reiter Drucker/NAS-Archiv/Beide. Quellenfarben nur zusätzlich zu Text; Metadatenübereinstimmung darf keine frisch gehashte Identität behaupten. Löschen bleibt nach Mengen-/Namensbestätigung auf Druckeroriginale begrenzt, Move zweiphasig. Fehler stoppt restlichen Stapel, bestätigte Teilergebnisse bleiben erhalten. Bestehende Leser und APIs wiederverwenden; kein direkter Druckstart vom NAS.
