@@ -489,9 +489,9 @@ Dunkle Filamentfarben werden im 3D-Betrachter für sichtbare Formdetails aufgehe
 
 „Schließen“ steht in Bild-/3D-Vorschau und Dateidialog einheitlich unten rechts. Der Fußbereich bleibt beim Scrollen erreichbar; Escape funktioniert weiterhin und bricht noch laufende Hintergrundarbeit wie bisher ab.
 
-## NAS-Archiv und neue Geräteautomatiken (geprüfter Kandidat)
+## NAS-Archiv und neue Geräteautomatiken
 
-Die neue Version ist implementiert und synthetisch geprüft; wegen derzeit offline gemeldetem A1 noch nicht produktiv umgeschaltet. Die bestehende produktive Oberfläche bleibt bis zur Sicherheitsfreigabe unverändert.
+Die neue Version ist als `nas-archive-20261129` produktiv bereitgestellt. A1, FTPS, Archivmount und Kamerabild wurden lesend geprüft. Die Inaktivitätsabschaltung ist aktiviert/30 Minuten; Lichtautomatik bleibt bewusst wählbar und aus. Echte Restore-/Video-/Licht-/Off-Zyklen sind kein Bestandteil der automatisierten Abnahme.
 
 Im Druckerspeicher eine Datei auswählen und ins NAS-Archiv kopieren oder zum Verschieben vormerken. Verschieben bedeutet zunächst verifiziert kopieren; anschließend das Original separat am Archiveintrag ausdrücklich entfernen. Unter NAS-Archiv sind Druckdateien und Timelapse getrennt durchsuchbar/sortierbar. Wiederherstellung verlangt bewusste Zielwahl, verwendet einen neuen eindeutigen Dateinamen und prüft vollständige Rücklesedaten; kein automatischer Druckstart. Videos werden unverändert archiviert, MP4 nach Browser-/Codec-Unterstützung abgespielt, AVI heruntergeladen. Reale Videopfade erst nach Geräteprüfung freigeben.
 

@@ -23,8 +23,8 @@ Produktiver Rückbau 2026-11-28: vollständiger lokaler Bridge-Stand als `bambu-
 
 Neues eigenständiges Lesemodul [printer_insights](../../bridge/printer_insights.py): `STAGE_NAMES` für bereits erfassten `stg_cur`, vorsichtige HMS-Kodierung und Link zur Bambu-Diagnose (keine ungeprüften Fehlerursachen behaupten), `MQTTDiagnostics` mit Verbindung/Report/Reconnect. [PrinterTelemetry](../../bridge/printer_telemetry.py) ergänzt Temperaturwerte und deltafeste Fehler/Phasen. [Bridge](../../bridge/bridge.py) stellt die Informationen über `/api/status` bereit. Vergleichscode: OctoPrint-BambuConnector / BambuBoard mit BPM, aber keine AGPL-Codeübernahme, kein OctoPrint-Backend. Entwurf ungetestet am A1, nicht deployt.
 
-## Integrierter Kandidat vom 29. November 2026
+## Produktive Erweiterung vom 29. November 2026
 
 HMS aus `printer_insights` korrekt nach Modul/Schweregrad interpretiert (Bambu-Studio-Quelle); Phasen und MQTT-Diagnose deltafest. Reconnect verwirft Frischebelege, reine Befehlsantworten bestätigen keinen Leerlauf. Druckphase 0 ist Drucken, unbekannte Werte neutral. Keine neue permanente MQTT-Verbindung.
 
-337 lokale Python-Tests und synthetische Browserprüfungen; NAS-Testimage separat geprüft. **Noch kein Produktivwechsel**, A1 offline. [Betrieb und genaue Grenzen](../../docs/nas-archive.md).
+337 lokale Python-Tests und synthetische Browserprüfungen; NAS-Testimage separat geprüft. `bambu-spoolman-plus:nas-archive-20261129` produktiv gesund, A1 frisch IDLE/verbunden, Archivmount und Videoliste geprüft. Inaktivität aktiviert/30 Minuten, Lichtautomatik aus/konfigurierbar. Ein echtes Kamerabild lesend bestätigt; keine Geräte-Schreibtests. [Betrieb und genaue Grenzen](../../docs/nas-archive.md).

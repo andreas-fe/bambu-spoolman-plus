@@ -14,8 +14,8 @@ Prüfanker: [Bridge-Tests](../../tests/test_bridge.py), insbesondere fragmentier
 
 [PWA-App](../../bridge/pwa/app.js) stellt bei Fehler des bestehenden MJPEG-Endpunkts `/devices/camera` höchstens fünf verzögerte Wiederverbindungsversuche an; manuelles Schließen und Verlassen der Kameraansicht stoppen die Wiederverbindung. Keine neue dauerhafte Kameraverbindung oder RTSP-Pipeline. Optionale [AutoLight](../../bridge/auto_light.py) reagiert nur auf bestätigte Start-/Ende-Zustandsübergänge, löst Lichtsteuerung über die bestehende bestätigte `set_printer_light`-Route aus und lässt manuellen Befehlen Vorrang. Lichtaktionen werden seriell verarbeitet. Entwurf nicht am Drucker geprüft, standardmäßig Lichtautomatik aus.
 
-## Integrierter Kandidat vom 29. November 2026
+## Produktive Erweiterung vom 29. November 2026
 
 Gemeinsamer `pwa/camera-stream.js` für Desktop und PWA: tatsächliche MJPEG-Frame-Ankunft, EOF/20-s-Timeout, maximal fünf Wiederverbindungen, 1/2/4/8/15-s-Backoff. Stop bei manueller Schließung, Verlassen/Ausblenden. `auto_light` optional, manuelle Priorität; bestätigte serialisierte Lichtfunktion und gemeinsame Schaltsperre.
 
-337 lokale Python-Tests und synthetische Browserprüfungen; NAS-Testimage separat geprüft. **Noch kein Produktivwechsel**, A1 offline. [Betrieb und genaue Grenzen](../../docs/nas-archive.md).
+337 lokale Python-Tests und synthetische Browserprüfungen; NAS-Testimage separat geprüft. `bambu-spoolman-plus:nas-archive-20261129` produktiv gesund, A1 frisch IDLE/verbunden, Archivmount und Videoliste geprüft. Inaktivität aktiviert/30 Minuten, Lichtautomatik aus/konfigurierbar. Ein echtes Kamerabild lesend bestätigt; keine Geräte-Schreibtests. [Betrieb und genaue Grenzen](../../docs/nas-archive.md).
