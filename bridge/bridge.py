@@ -24,6 +24,9 @@ from bridge.calibration_memory import recalled_choice, remember_choice
 from bridge.pressure_advance import calibration_choice
 from bridge.ams_selection import selection_fingerprint, spool_matches
 from bridge.auto_power import AutoPowerOff
+from bridge.idle_power import IdlePowerOff
+from bridge.auto_light import AutoLight
+from bridge.printer_insights import MQTTDiagnostics
 from bridge.print_costs import PrintCosts, COST_PANEL, COST_SETTINGS, decimal_input, summarize as cost_summary
 from itsdangerous import URLSafeTimedSerializer, BadSignature
 import hashlib
@@ -1047,6 +1050,8 @@ def job_worker():
 # ---------------------------------------------------------------------------
 
 telemetry = PrinterTelemetry()
+mqtt_diagnostics = MQTTDiagnostics()
+_device_signatures = {}
 ams_state = telemetry.ams
 printer_status = telemetry.status
 mqtt_client: mqtt.Client | None = None
@@ -1065,6 +1070,7 @@ def on_connect(client, userdata, flags, reason_code, properties=None):
     code = getattr(reason_code, "value", reason_code)
     if code == 0:
         ams_boot_guard_until=time.monotonic()+60
+        mqtt_diagnostics.on_connect()
         log("MQTT-Verbindung zum Bambu-Drucker hergestellt.")
         client.subscribe(f"device/{SERIAL}/report", qos=0)
         send_pushall(client)
@@ -1072,7 +1078,10 @@ def on_connect(client, userdata, flags, reason_code, properties=None):
         log(f'MQTT-Anmeldung abgelehnt: {reason_code}', logging.ERROR)
 
 def on_disconnect(client, userdata, disconnect_flags, reason_code, properties=None):
+    mqtt_diagnostics.on_disconnect(reason_code)
     printer_status['state'] = 'OFFLINE'
+    printer_status['state_seen_at'] = 0
+    idle_power.activity()
 
 def send_pushall(client):
     result = client.publish(f"device/{SERIAL}/request", json.dumps({"pushing": {"command": "pushall", "sequence_id": next_sequence()}}), qos=0)
@@ -1131,9 +1140,23 @@ def on_message(client, userdata, msg):
         data = json.loads(msg.payload.decode("utf-8"))
         p = data.get("print") or {}
         if not p: return
+        mqtt_diagnostics.on_report()
 
         started_to_enqueue=None
         state, filename, subtask, ams_map, ams_map2 = telemetry.update(p, normalized_color)
+        # Count actual device changes, not page views or repeated status packets.
+        signals = {key:p[key] for key in ('gcode_state','stg_cur','bed_target_temper','nozzle_target_temper','lights_report') if key in p}
+        ams_msg = p.get('ams')
+        if isinstance(ams_msg, dict):
+            signals.update({'ams.'+key:ams_msg[key] for key in ('tray_now','tray_tar','ams_status','ams_rfid_status') if key in ams_msg})
+        changed = False
+        for key,value in signals.items():
+            encoded = json.dumps(value, sort_keys=True, default=str)
+            if key in _device_signatures and _device_signatures[key] != encoded:
+                changed = True
+            _device_signatures[key] = encoded
+        if changed or state in ('RUNNING','PREPARE','PAUSE'):
+            idle_power.activity()
         record_ams_changes()
 
         if state in ("RUNNING", "PREPARE"):
@@ -1249,7 +1272,9 @@ def display_remaining_time(printer):
 
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or store.session_secret()
 register_inventory(app, DB_PATH, INVENTORY_BACKEND == "internal")
-def set_printer_light(action):
+def set_printer_light(action, automatic=False):
+    if not automatic:
+        auto_light.manual()
     client = mqtt_client
     if client is None or not client.is_connected():
         raise ConnectionError('Drucker nicht verbunden.')
@@ -1424,8 +1449,14 @@ def storage_history(name):
 printer_storage=register_storage(app,storage_ftp,storage_blocked,storage_idle,log,cache_path=DB_PATH.parent/"preview-cache.sqlite3",namespace=SERIAL+"|"+PRINTER_IP,read_state=storage_read_state,handlers=dict(context=storage_context,prepare=storage_prepare,start=storage_start,history=storage_history,preflight=readonly_preflight))
 
 
+auto_light = AutoLight(set_printer_light, lambda: dict(
+    connected=bool(mqtt_client and mqtt_client.is_connected()),
+    fresh=0 <= time.time()-printer_status.get('state_seen_at',0) <= 90,
+    state=printer_status.get('state')))
+
 devices_busy=register_devices(app, PRINTER_IP, ACCESS_CODE, printer_status, set_printer_light, refresh_printer_status,
-                 shutdown_job_guard=lambda job_id:auto_power.permitted(job_id))
+                 shutdown_job_guard=lambda job_id:auto_power.permitted(job_id),
+                 shutdown_idle_guard=lambda token:idle_power.permitted(token))
 
 
 def auto_power_safe(fresh=False):
@@ -1451,6 +1482,72 @@ def auto_power_switch(job_id):
 
 auto_power=AutoPowerOff(DB_PATH,auto_power_safe,auto_power_switch,log=log,
                        connected=lambda:bool(mqtt_client and mqtt_client.is_connected()))
+
+def idle_power_snapshot():
+    connected = bool(mqtt_client and mqtt_client.is_connected())
+    age = time.time() - printer_status.get('state_seen_at', 0)
+    with store.connection() as db:
+        unresolved = bool(db.execute(
+            "SELECT 1 FROM jobs WHERE kind='PRINT' AND state NOT IN "
+            "('DONE','FAILED','REJECTED','CANCELLED_ZERO','CLOSED_NO_USAGE','DRY_RUN') LIMIT 1").fetchone())
+    heating = any(
+        printer_status.get(key, 0) and float(printer_status[key]) > 0
+        for key in ('bed_target_temp','nozzle_target_temp'))
+    return dict(connected=connected and INVENTORY_BACKEND=='internal' and not DRY_RUN,
+        state=printer_status.get('state'), active_job=bool(store.active_job_id()) or unresolved,
+        other_power_automation=auto_power.status().get('enabled',False),
+        busy=bool(heating or (printer_status.get('state') == 'IDLE' and printer_status.get('stage') not in (None,0))),
+        fresh=connected and 0 <= age <= 90)
+
+def idle_power_switch(token):
+    from bridge.devices import TapoSwitch
+    return TapoSwitch().run(False, lambda: idle_power.permitted(token), expected_idle_token=token)
+
+idle_power = IdlePowerOff(auto_power_safe, idle_power_switch, idle_power_snapshot, log=log)
+
+def feature_setting(key, default):
+    with inventory_connection(DB_PATH) as db:
+        row=db.execute('SELECT value_json FROM settings WHERE key=?',(key,)).fetchone()
+    if not row:return default
+    try:return json.loads(row['value_json'])
+    except (ValueError, TypeError):return default
+
+initial_idle = feature_setting('idle_power_config', {'enabled':True,'minutes':30})
+if not isinstance(initial_idle,dict):initial_idle={'enabled':True,'minutes':30}
+try:idle_power.configure(bool(initial_idle.get('enabled',True)), int(initial_idle.get('minutes',30)))
+except (ValueError,TypeError):idle_power.configure(False,30)
+auto_light.configure(feature_setting('auto_light_enabled',False) is True)
+
+def save_feature_setting(key, value):
+    with inventory_connection(DB_PATH) as db:
+        db.execute('INSERT INTO settings(key,value_json,updated_at) VALUES (?,?,?) ON CONFLICT(key) '
+                   'DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at',
+                   (key,json.dumps(value),store.now()))
+
+@app.post('/settings/idle-power-off')
+def configure_idle_power():
+    try:
+        enabled=request.form.get('enabled')=='on'
+        minutes=int(request.form.get('minutes','30'))
+        if enabled and (INVENTORY_BACKEND!='internal' or DRY_RUN or not (os.getenv('TAPO_HOST') or os.getenv('TAPO_HOST_FILE'))):
+            raise ValueError('Leerlauf-Abschaltung benötigt Echtbetrieb, internes Inventar und Tapo.')
+        if minutes not in (15,30,60):raise ValueError('Ungültige Leerlaufzeit.')
+        save_feature_setting('idle_power_config',dict(enabled=enabled,minutes=minutes))
+        idle_power.configure(enabled,minutes)
+        if request.form.get('format')=='json':return jsonify(idle_power=idle_power.status())
+        return redirect('/settings?saved=1')
+    except (ValueError,KeyError) as exc:
+        if request.form.get('format')=='json':return jsonify(error=str(exc)),400
+        from bridge.ui import render_form_error
+        return render_form_error(str(exc))
+
+@app.post('/settings/auto-light')
+def configure_auto_light():
+    enabled=request.form.get('enabled')=='on'
+    save_feature_setting('auto_light_enabled',enabled)
+    auto_light.configure(enabled)
+    if request.form.get('format')=='json':return jsonify(auto_light=auto_light.status())
+    return redirect('/settings?saved=1')
 
 
 @app.post('/settings/auto-power-off')
@@ -2026,7 +2123,7 @@ def index():
         ams=ams_state,
         mapping=load_mapping(),
         mapping_jobs=job_mapping_forms(),
-        auto_power=auto_power.status(),active_job_id=store.active_job_id(),
+        auto_power=auto_power.status(),idle_power=idle_power.status(),active_job_id=store.active_job_id(),
         spools=fetch_spoolman_spools(),
         deductions=journal['entries'],journal=journal,
         logs=list(log_buffer),
@@ -2058,6 +2155,9 @@ def status_api():
         "dry_run": DRY_RUN,
         "auto_match_filaments": AUTO_MATCH_FILAMENTS,
         "auto_power": auto_power.status(),
+        "idle_power": idle_power.status(),
+        "auto_light": auto_light.status(),
+        "mqtt": mqtt_diagnostics.snapshot(bool(mqtt_client and mqtt_client.is_connected())),
         "deductions": journal["entries"],
         "journal": journal,
         "logs": logs,
@@ -2217,7 +2317,7 @@ def app_settings():
         mode=db.execute("SELECT value_json FROM settings WHERE key='flow_allowance_mode'").fetchone()
     with inventory_connection(DB_PATH) as db:
         rate=db.execute("SELECT value_json FROM settings WHERE key='electricity_eur_per_kwh'").fetchone()
-    return render_ui(SETTINGS_PAGE+COST_SETTINGS+CONFIG_UI,electricity_rate=json.loads(rate[0]) if rate else None,connections=connection_settings(),flow_mode=json.loads(mode['value_json']) if mode else 'always', flow_allowance=bool(option and json.loads(option['value_json']) is True), active='settings', title='Einstellungen', backend=INVENTORY_BACKEND, token=session['csrf_token'], dry_run=DRY_RUN, auto_match=AUTO_MATCH_FILAMENTS, saved=request.args.get('saved') == '1')
+    return render_ui(SETTINGS_PAGE+COST_SETTINGS+CONFIG_UI,idle_power=idle_power.status(),auto_light=auto_light.status(),electricity_rate=json.loads(rate[0]) if rate else None,connections=connection_settings(),flow_mode=json.loads(mode['value_json']) if mode else 'always', flow_allowance=bool(option and json.loads(option['value_json']) is True), active='settings', title='Einstellungen', backend=INVENTORY_BACKEND, token=session['csrf_token'], dry_run=DRY_RUN, auto_match=AUTO_MATCH_FILAMENTS, saved=request.args.get('saved') == '1')
 
 
 def main():
@@ -2263,6 +2363,10 @@ def main():
         while True:
             try:auto_power.poll()
             except Exception:logger.warning('Automatische Abschaltprüfung fehlgeschlagen; es wird nicht ausgeschaltet.')
+            try:idle_power.poll()
+            except Exception:logger.warning('Leerlauf-Abschaltprüfung fehlgeschlagen; es wird nicht ausgeschaltet.')
+            try:auto_light.poll()
+            except Exception:logger.warning('Automatische Lichtsteuerung nicht verfügbar.')
             time.sleep(5)
     threading.Thread(target=auto_power_runner,daemon=True).start()
 
