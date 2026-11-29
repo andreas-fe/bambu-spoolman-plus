@@ -1,5 +1,12 @@
 # Wiki-Änderungen
 
+
+## 2026-11-29 · OctoPrint-Komponentenvergleich (Draft-PR #3)
+- `printer_insights.py`: lesende HMS-/Druckphasen- und MQTT-Diagnose; originalen Code aus AGPL-Projekten nicht übernommen.
+- `idle_power.py`: separate, bestätigte 30-Minuten-Leerlaufabschaltung (Nutzerwahl: aktiviert, Zeit 30), mit Gerätezustandsprüfung, Einmal-Token im isolierten Tapo-Worker, Abbruch bei unsicherem Zustand und ohne automatische Wiederholungen.
+- `auto_light.py` und PWA: optionale Drucklichtautomatik, begrenzter Kamera-Reconnect, mobile/desktop Konfiguration.
+- Neue synthetische Tests. Noch keine NAS-/Hardwareprüfung und kein Deployment; Timelapse/RFID abgelehnt.
+
 [INDEX](INDEX.md) · [Projektstand](PROJECT_STATE.md) · [Pflegeprozess](development.md#pflege-und-handover)
 
 ## 2026-11-29 · GitHub-Dokumentation und vollständiger Quellstand
