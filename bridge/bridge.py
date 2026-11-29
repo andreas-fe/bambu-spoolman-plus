@@ -1272,23 +1272,25 @@ def display_remaining_time(printer):
 
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or store.session_secret()
 register_inventory(app, DB_PATH, INVENTORY_BACKEND == "internal")
+light_command_lock = threading.Lock()
 def set_printer_light(action, automatic=False):
     if not automatic:
         auto_light.manual()
-    client = mqtt_client
-    if client is None or not client.is_connected():
-        raise ConnectionError('Drucker nicht verbunden.')
-    sequence = telemetry.light_sequence
-    result = client.publish(f"device/{SERIAL}/request", json.dumps({"system": {
-        "sequence_id": next_sequence(), "command": "ledctrl",
-        "led_node": "chamber_light", "led_mode": action,
-        "led_on_time": 500, "led_off_time": 500, "loop_times": 0, "interval_time": 0,
-    }}), qos=0)
-    if result.rc != mqtt.MQTT_ERR_SUCCESS:
-        raise ConnectionError('MQTT-Lichtbefehl abgewiesen.')
-    send_pushall(client)
-    if not telemetry.wait_for_light(sequence, action, timeout=6):
-        raise TimeoutError('Der Drucker hat die Lichtstellung nicht bestätigt. LAN-Steuerung und Entwicklermodus prüfen.')
+    with light_command_lock:
+        client = mqtt_client
+        if client is None or not client.is_connected():
+            raise ConnectionError('Drucker nicht verbunden.')
+        sequence = telemetry.light_sequence
+        result = client.publish(f"device/{SERIAL}/request", json.dumps({"system": {
+            "sequence_id": next_sequence(), "command": "ledctrl",
+            "led_node": "chamber_light", "led_mode": action,
+            "led_on_time": 500, "led_off_time": 500, "loop_times": 0, "interval_time": 0,
+        }}), qos=0)
+        if result.rc != mqtt.MQTT_ERR_SUCCESS:
+            raise ConnectionError('MQTT-Lichtbefehl abgewiesen.')
+        send_pushall(client)
+        if not telemetry.wait_for_light(sequence, action, timeout=6):
+            raise TimeoutError('Der Drucker hat die Lichtstellung nicht bestätigt. LAN-Steuerung und Entwicklermodus prüfen.')
 
 
 def refresh_printer_status():
