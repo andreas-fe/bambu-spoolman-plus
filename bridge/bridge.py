@@ -1149,6 +1149,13 @@ def on_message(client, userdata, msg):
         ams_msg = p.get('ams')
         if isinstance(ams_msg, dict):
             signals.update({'ams.'+key:ams_msg[key] for key in ('tray_now','tray_tar','ams_status','ams_rfid_status') if key in ams_msg})
+            for unit in ams_msg.get('ams',[]) if isinstance(ams_msg.get('ams'),list) else []:
+                if not isinstance(unit,dict):continue
+                for tray in unit.get('tray',[]) if isinstance(unit.get('tray'),list) else []:
+                    if not isinstance(tray,dict) or 'id' not in tray:continue
+                    fields={key:tray[key] for key in ('tray_type','tray_color','tray_info_idx','cali_idx')
+                            if key in tray}
+                    if fields:signals['ams.slot.'+str(tray['id'])]=fields
         changed = False
         for key,value in signals.items():
             encoded = json.dumps(value, sort_keys=True, default=str)
