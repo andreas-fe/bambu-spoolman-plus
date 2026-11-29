@@ -1,5 +1,9 @@
 # Projektstand
 
+## 2026-11-29 · OctoPrint-Erkenntnisse als Draft-PR (nicht produktiv)
+
+Statischer Vergleich mit OctoPrint Bambu Connector, BambuBoard/BPM, BambuCam und PSU Control. Entwurf auf separatem Branch `feature/octoprint-insights-20261129`, Draft-PR #3: lesende HMS-/Phasenauswertung und MQTT-Diagnose, PWA-Kamerareconnect, optionale Lichtautomatik und 30-Minuten-Inaktivitätsabschaltung. Nutzerentscheidung: Letztere aktiviert, 30 Minuten, nur keine erkannte Geräteaktivität (PWA-Bedienung zählt nicht als Geräteaktivität). Separate jobbezogene Autoabschaltung bleibt erhalten. Kein NAS-Deployment, kein Geräte- oder Tapo-Befehl durch diese Entwicklungsrunde. Tests im PR müssen noch bestätigt werden; echte Hardware-/Sicherheitsprüfung erforderlich. Timelapse-Archivierung und RFID explizit abgewählt; allgemeiner Upload nur als spätere Dateiverwaltungsoption bewertet.
+
 [INDEX](INDEX.md) · [Entscheidungen](DECISIONS.md) · [Handover](development.md#pflege-und-handover)
 
 ## 2026-11-29 · GitHub-Dokumentation und vollständiger Quellstand
