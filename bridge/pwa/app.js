@@ -14,7 +14,7 @@ function printerCard(p){
  const errors=fresh?(p.hms_errors||[]):[];
  return '<article><small>'+esc(fresh?'Drucker verbunden':'Druckerstatus nicht aktuell')+'</small><h2>'+esc(p.state)+'</h2>'
   +(fresh&&p.stage_label?'<p>Aktuelle Druckphase: <strong>'+esc(p.stage_label)+'</strong></p>':'')
-  +(errors.length?'<p>Diagnose: '+errors.slice(0,2).map(e=>esc(e.message)+' ('+esc(e.code)+')').join(' · ')+'</p>':'')
+  +(errors.length?'<p>Diagnose: '+errors.slice(0,2).map(e=>esc(e.message)+' ('+esc(e.code)+')'+(typeof e.url==='string'&&e.url.startsWith('https://e.bambulab.com/?e=')?' · <a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">Details</a>':'')).join(' · ')+'</p>':'')
   +'<p>'+esc(p.subtask_name||'Kein Dateiname gemeldet')+'</p><progress max="100" value="'+progress+'"></progress><p>'+progress+' % · '
   +(fresh&&Date.now()/1000-(p.remaining_seen_at||0)<180&&p.remaining_minutes!=null?'Restzeit ca. '+esc(p.remaining_minutes)+' Min.':'Restzeit unbekannt')
   +'</p><p>'+esc(p.active_slot_label)+'</p></article>';
