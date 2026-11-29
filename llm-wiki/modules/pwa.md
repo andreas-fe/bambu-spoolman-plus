@@ -28,3 +28,7 @@ Produktiv seit 2026-11-29: `bambu-spoolman-plus:spool-ux-20261129` gesund, volls
 Gemerkte Flusskalibrierung (2026-11-29): Nach einmal bestätigter Übertragung wird die Profilwahl für dasselbe Filamentprodukt, denselben Drucker und dieselbe Düse vorausgewählt; manuell änderbar. Speicherung erst nach Erfolg, Standard löscht sie. [Regeln und Quellen](ams.md#gemerkte-flusskalibrierung--2026-11-29). 300 Python-Tests und synthetische Desktop-/Mobile-Browserprüfung bestanden.
 
 Flussprofil-Erinnerung produktiv (2026-11-29): `bambu-spoolman-plus:profile-memory-20261129` gesund, vollständiger Quellvergleich und unveränderte Bestandsdaten bestätigt. MQTT verbunden, `IDLE`; Integration und Profilzuordnungsroute lesend geprüft. Kein produktiver Lern-/AMS-Schreibtest. [Betrieb](../operations.md#bereitstellung-der-flussprofil-erinnerung).
+
+## Neue Diagnose- und Geräteoptionen · Draft 2026-11-29
+
+PWA-Startkarten zeigen Druckphasen und gegebenenfalls HMS-Diagnose, Diagnoseansicht den MQTT-Zustand und die Zahl der Reconnects. Auf der Druckerseite kann die neue (separate) Leerlaufabschaltung mit 15/30/60 Minuten gewählt werden; auf Kameraseite die optionale Lichtautomatik. Kamera-Neuverbindung nach Abbruch begrenzt. Keine Timelapse-/RFID-Funktion geplant. Quellstand ausschließlich auf Draft-PR-Branch, nicht auf NAS bereitgestellt, Mobil- und Gerätetests ausstehend.
