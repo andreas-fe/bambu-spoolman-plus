@@ -107,3 +107,5 @@ Produktiven Rückbau dokumentiert: neuer Hauptcontainer läuft gesund, Tunnel-Cl
 - Reiter Drucker/NAS-Archiv/Beide; Quellenhintergründe Blau/Grün plus Beschriftung. NAS-Dateien mit lokalen Details, Vorschaubild und 3D.
 - Datierter Speicherortvergleich ohne unbestätigte Hashbehauptung; Wiederherstellungsorte additiv im Archivindex.
 - 345 isolierte Tests und synthetische Desktop-/Mobile-Browserprüfung bestanden; Deploymentnachweis im Projektstand.
+
+Produktivnachweis der Erweiterung: `nas-browser-20261129`, Code `85db74e`, gesund; vollständiger SHA-Abgleich, alle nativen Tabellen/Bestände/Einstellungen und vorhandene Archivbytes erhalten. NAS 343 bestanden/2 Node-Tests lokal bestätigt. Getrennte finale Backups/Testrestore und Rollback geprüft; keine produktiven Hardware-Schreibtests. Betriebs-/Deployment-/Bedienungsdokumentation aktualisiert.

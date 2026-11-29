@@ -1,10 +1,18 @@
 # Projektstand
 
-## 2026-11-29 · Mehrfacharchivierung und gemeinsame Dateiansicht (lokal geprüft)
+## 2026-11-29 · Mehrfachauswahl und gemeinsame Archivansicht produktiv
 
-Mehrfachkopieren/-verschieben/-wiederherstellen mit Mengenbestätigung, Dateizähler, Gesamtsperre und transparenten Teilfehlern implementiert. Bestehendes Mehrfachlöschen geprüft; Umbenennen bleibt einzeln. Gemeinsame Quellenreiter Drucker/NAS-Archiv/Beide, blaue/grüne Hintergründe plus Text, lokale NAS-Details/Vorschaubild/Platten/3D ohne Druckerzugriff; kein direkter NAS-Druckstart. Speicherortvergleich nennt Metadatenabgleich, Zeit und unbekannte/offline Zustände ausdrücklich. Additive Archivindex-Tabelle für bestätigte Wiederherstellungsorte; kein Inventarschemawechsel.
+`bambu-spoolman-plus:nas-browser-20261129` läuft gesund; vollständiger Bridge-Quellstand `85db74e` per SHA-256 bestätigt. PR #3 bereits zusammengeführt, Erweiterung über PR #4. Ursprünglicher lokaler Arbeitsbaum/HEAD und vorhandene Änderungen erhalten.
 
-345 Tests lokal, synthetische Desktop-/Mobile-Prüfung einschließlich Zwei-Phasen-Mehrfachverschieben erfolgreich. Bestehender produktiver Archivstand noch `nas-archive-20261129`, neuer Kandidat `nas-browser-20261129`; aktuelle Archivdatei und Index bereits separat gesichert und Testrestore bestätigt. Tatsächlichen Deploymentnachweis anschließend ergänzen. Quellen: [Dateiansicht](../bridge/storage_browser_ui.py), [Archiv](../bridge/nas_archive.py), [Bedienung](../docs/nas-archive.md).
+- Drucker/NAS-Archiv/Beide mit gleicher Liste/Kacheln, Quellenfarben Blau/Grün plus Beschriftung; lokale NAS-Bilder/Details/Platten/3D ohne FTPS, direkter NAS-Druckstart gesperrt. Datierter Speicherortvergleich ist ausdrücklich nur Metadatenvergleich; Offline/fehlende Verzeichnisse bleiben unbekannt.
+- Stapel 1–50 für Kopieren, zweistufiges Verschieben, Wiederherstellen und bestätigtes Originalentfernen. Gemeinsame Sperre bis Stapelende; Teilfehler/Abbruch stoppen den Rest, bestätigte Ergebnisse bleiben erhalten. Vorhandenes Mehrfachlöschen für Druckeroriginale geprüft, Umbenennen weiterhin einzeln. Videos ebenfalls mehrfach markierbar.
+- 345 isolierte Python-Tests lokal; NAS Python 3.11: 343 bestanden, zwei Node-Tests dort übersprungen und lokal erfolgreich. Synthetische Chromium-Prüfung Desktop 1440×1000/PWA 390×844 einschließlich Mehrfachkopie/-restore/-löschen, zweistufigem Mehrfachverschieben, NAS-Details/Bild/3D, Reitern/Quellenfarben/Abgleich und keinem horizontalen Überlauf bestanden.
+- Vor Wechsel frischer verbundener IDLE mit positiv bestätigter Leerlaufzählung, keine offenen Aufträge/Archivjobs oder Datei-/Kameraverbindung. Quellen, Konfiguration, Hauptdatenbanken und bisheriges Image gesichert; nun vorhandene Archivdatei samt Index/Originalbytes gesondert gehasht/gesichert. Finale gestoppte SQLite-Backup-API-Kopien, doppelte Prüfsummen und isolierter verlustfreier Inventar-/Archiv-Testrestore erfolgreich.
+- Sämtliche bisherigen Daten-/Archivmounts, drei Netze, Ports, interner Inventarmodus, Echtbetrieb und Umgebung erhalten; nur Image gewechselt. Alle nativen Tabellen/Einstellungen einschließlich Bestände, AMS-Bindungen, Profil-Erinnerungen, Journal und Kosten unverändert. Archivindex nur additive `printer_copies`-Tabelle, vorhandene Metadaten/Dateihashes erhalten.
+- Produktiv Health, Desktop/PWA/Inventar/Geräte/Speicher und neue Quellenansichten bestätigt; tatsächlicher Speicherortabgleich lesend erfolgreich und vorhandene NAS-3MF lokal auf Metadaten/Platten geprüft. Drucker verbunden/IDLE, Leerlaufabschaltung weiterhin aktiviert/30 Minuten. Tunnel/MCP beendet, Variablen fehlen. Keine produktive Dateiübertragung/-löschung und keine Druck-/AMS-/Licht-/Tapo-Aktion.
+- Rückweg zum vorherigen `nas-archive-20261129` samt Quellen/Compose/Umgebung vorbereitet, nicht benötigt. Aktuelle Inventar-/Archivdateien bei Rollback niemals überschreiben. Reale neue FTPS-Upload-/Video-/Löschtests sowie Smartphone-Tastatur/Screenreader bleiben separat offen.
+
+[Bedienung](../docs/nas-archive.md) · [Betriebsnachweis](operations.md#mehrfachauswahl-und-gemeinsame-archivansicht-produktiv)
 
 ## 2026-11-29 · NAS-Archiv und geprüfte Geräteoptimierungen produktiv
 
