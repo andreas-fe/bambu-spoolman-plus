@@ -7,6 +7,7 @@ import time
 
 # Numeric stage labels are advisory: unknown firmware values stay unknown.
 STAGE_NAMES = {
+    0: "Drucken",
     1: "Druckbett nivellieren",
     2: "Druckbett aufheizen",
     3: "Mechanik prüfen",
@@ -31,14 +32,8 @@ STAGE_NAMES = {
     26: "AMS-Verbindung unterbrochen",
     28: "Kammerregelung gestört",
 }
-MODULE_NAMES = {
-    0x03: "Hauptplatine",
-    0x05: "AMS",
-    0x12: "AMS",
-    0x07: "Druckkopf",
-    0x0B: "Kamera",
-    0x10: "Druckerdiagnose",
-}
+# BambuStudio DeviceCore/DevHMS.h ModuleID; unknown modules stay unknown.
+MODULE_NAMES = {0x03:'Bewegungssteuerung (MC)',0x05:'Hauptplatine',0x07:'AMS',0x08:'Druckkopf',0x0C:'Kamera'}
 
 
 def stage_label(value):
@@ -46,10 +41,11 @@ def stage_label(value):
         number = int(value)
     except (TypeError, ValueError):
         return None
-    return STAGE_NAMES.get(number) if number > 0 else None
+    return STAGE_NAMES.get(number, 'Unbekannte Druckphase ('+str(number)+')') if number != 255 else None
 
 
 def _code(value):
+    if isinstance(value,bool):return None
     try:
         number = int(value, 0) if isinstance(value, str) and value.lower().startswith("0x") else int(value)
     except (ValueError, TypeError, OverflowError):
@@ -59,8 +55,8 @@ def _code(value):
 
 def _error_entry(attr, code, kind):
     module = MODULE_NAMES.get((attr >> 24) & 0xFF, "Druckersystem")
-    severity_byte = (attr >> 16) & 0xFF
-    severity = "Fehler" if severity_byte in (0, 1) else "Warnung" if severity_byte == 2 else "Hinweis"
+    severity_byte = (code >> 16) & 0xFFFF
+    severity = {1:'Kritisch',2:'Schwerwiegend',3:'Warnung',4:'Hinweis'}.get(severity_byte,'Unbekannter Schweregrad') if kind=='hms' else 'Druckfehler (Schweregrad unbekannt)'
     raw = f"{attr:08X}" + (f"{code:08X}" if kind == "hms" else "")
     # Only a validated hexadecimal code is interpolated, never untrusted URLs.
     return {

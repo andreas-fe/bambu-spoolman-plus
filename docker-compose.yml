@@ -13,9 +13,11 @@ services:
       DB_PATH: /app/data/bridge.sqlite3
       MAPPING_FILE: /app/data/mapping.json
       WEB_PORT: "7913"
+      NAS_ARCHIVE_DIR: /app/archive
       TZ: Europe/Berlin
     volumes:
       - ${BRIDGE_DATA_DIR:-./data}:/app/data
+      - ${BRIDGE_ARCHIVE_DIR:-./archive}:/app/archive
     networks:
       - default
       - spoolman

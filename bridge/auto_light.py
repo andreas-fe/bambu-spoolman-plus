@@ -37,6 +37,7 @@ class AutoLight:
         sample = self.snapshot()
         connected = bool(sample.get('connected') and sample.get('fresh'))
         state = sample.get('state') if connected else None
+        if state not in ('IDLE','FINISH','PREPARE','RUNNING','PAUSE'):state=None
         printing = state in ('RUNNING', 'PREPARE', 'PAUSE')
         with self.lock:
             if not self.enabled or state is None:

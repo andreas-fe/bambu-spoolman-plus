@@ -9,7 +9,7 @@ from bridge.auto_light import AutoLight
 def test_print_stages():
     assert stage_label("2") == "Druckbett aufheizen"
     assert stage_label(8) == "Extrusion kalibrieren"
-    assert stage_label(0) is None
+    assert stage_label(0) == "Drucken"
     assert stage_label("new-firmware-value") is None
 
 
@@ -17,8 +17,8 @@ def test_hms_codes_and_deltas():
     raw = {"hms": [{"attr": 0x05020001, "code": 0x00000002}], "print_error": 0x07010002}
     errors = parse_hms(raw)
     assert len(errors) == 2
-    assert any(e["module"] == "AMS" and e["severity"] == "Warnung" for e in errors)
-    assert any(e["module"] == "Druckkopf" and e["severity"] == "Fehler" for e in errors)
+    assert any(e["module"] == "Hauptplatine" and e["severity"] == "Unbekannter Schweregrad" for e in errors)
+    assert any(e["module"] == "AMS" and e["severity"] == "Druckfehler (Schweregrad unbekannt)" for e in errors)
     assert all(e["url"].startswith("https://e.bambulab.com/?e=") for e in errors)
     assert parse_hms({"mc_percent": 50}, errors) == errors
     assert len(parse_hms({"print_error": 0}, errors)) == 1
@@ -177,3 +177,34 @@ def test_light_automation_disabled_by_default():
     auto.poll()
     assert auto.status()['enabled'] is False
     assert auto.status()['pending'] is None
+
+
+def test_hms_severity_comes_from_code_and_component_from_attr():
+    error=parse_hms({'hms':[dict(attr=0x07002000,code=0x00020004)]})[0]
+    assert error['module']=='AMS' and error['severity']=='Schwerwiegend'
+    error=parse_hms({'hms':[dict(attr=0xFF000000,code=0xFFFF0004)]})[0]
+    assert error['module']=='Druckersystem' and error['severity']=='Unbekannter Schweregrad'
+
+
+def test_unknown_power_outcome_stays_latched_across_activity_and_reconnect():
+    auto,sample,now,calls=idle_fixture()
+    def failed(token):calls.append(token);raise TimeoutError()
+    auto.switch=failed
+    auto.poll();now[0]+=1800;auto.poll()
+    assert auto.status()['phase']=='error'
+    auto.activity();sample['connected']=False;auto.poll()
+    sample['connected']=True;now[0]+=4000;auto.poll()
+    assert len(calls)==1
+    auto.configure(True,15);auto.poll();now[0]+=900;auto.poll()
+    assert len(calls)==2
+
+
+def test_time_choices_busy_gaps_and_new_instance_never_reuse_elapsed_idle():
+    for minutes in (15,60):
+        auto,sample,now,calls=idle_fixture();auto.configure(True,minutes)
+        auto.poll();now[0]+=minutes*60;sample['busy']=True;auto.poll()
+        sample['busy']=False;auto.poll();assert not calls
+        now[0]+=minutes*60;auto.poll();assert len(calls)==1
+    auto,sample,now,calls=idle_fixture();auto.poll();now[0]+=1800
+    restarted=IdlePowerOff(lambda _:True,lambda _:calls.append('bad'),lambda:sample,clock=lambda:now[0]);restarted.poll()
+    assert not calls and restarted.status()['remaining_seconds']==1800

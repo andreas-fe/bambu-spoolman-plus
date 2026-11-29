@@ -1,5 +1,7 @@
 # Bambu-Spoolman-Plus
 
+**Neuer geprüfter Kandidat:** NAS-Archiv, HMS-/Phasen-/MQTT-Diagnose, gemeinsamer Kamera-Reconnect und abgesicherte Licht-/Inaktivitätsautomatiken. Noch keine Produktivumschaltung bei offline gemeldetem Referenzdrucker. [Funktionen, Bedienung, Tests und konkreter Freigabeblocker](docs/nas-archive.md).
+
 Lokale Docker-Anwendung für Bambu Lab A1/A1 mini und AMS Lite: Filamentbestand verwalten, eingelegte Rollen samt Material und Farbe dem Drucker zuweisen, Verbrauch nach dem Druck buchen und Kamera, Licht sowie Tapo-Steckdose bedienen.
 
 ![Aktuelle Druckübersicht mit A1-Darstellung – künstliche Beispieldaten](docs/assets/current/printer.png)

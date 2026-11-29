@@ -1,5 +1,7 @@
 # Aktueller Funktions- und Betriebsstand
 
+**Ergänzender Entwicklungsstand:** [NAS-Archiv und Betriebsoptimierungen](nas-archive.md) sind implementiert und geprüft. Wegen Offline-A1 noch nicht produktiv freigegeben; die folgende Referenzinstallation bleibt unverändert.
+
 Stand: **29. November 2026**. Diese Übersicht beschreibt den veröffentlichten Quellstand und die getrennt davon geprüfte Referenzinstallation. Historische Prüfberichte bleiben als solche gekennzeichnet. Individuelle Geräteadressen, Zugangsdaten und Bestandsdaten sind nicht Teil des Repositories.
 
 ## Zusammenfassung

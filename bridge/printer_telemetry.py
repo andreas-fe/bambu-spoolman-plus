@@ -184,7 +184,7 @@ class PrinterTelemetry:
                 except (TypeError, ValueError, OverflowError):
                     pass
         if 'stg_cur' in payload:
-            self.status['stage_label'] = stage_label(self.status.get('stage'))
+            self.status['stage_label'] = {'IDLE':'Leerlauf','FINISH':'Fertigstellen','OFFLINE':None}.get(state,stage_label(self.status.get('stage')))
         if subtask:
             self.status['subtask_name'] = subtask
         mapping = payload.get('ams_mapping') or ams.get('ams_mapping')

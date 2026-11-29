@@ -11,4 +11,6 @@ jobs:
       - run: pip install -r bridge/requirements.txt pytest
       - run: python -m compileall -q bridge
       - run: node --check bridge/pwa/app.js
+      - run: node --check bridge/pwa/camera-stream.js
+      - run: node --check bridge/pwa/spool-picker.js
       - run: python -m pytest -q

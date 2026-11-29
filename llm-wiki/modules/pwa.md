@@ -32,3 +32,9 @@ Flussprofil-Erinnerung produktiv (2026-11-29): `bambu-spoolman-plus:profile-memo
 ## Neue Diagnose- und Geräteoptionen · Draft 2026-11-29
 
 PWA-Startkarten zeigen Druckphasen und gegebenenfalls HMS-Diagnose, Diagnoseansicht den MQTT-Zustand und die Zahl der Reconnects. Auf der Druckerseite kann die neue (separate) Leerlaufabschaltung mit 15/30/60 Minuten gewählt werden; auf Kameraseite die optionale Lichtautomatik. Kamera-Neuverbindung nach Abbruch begrenzt. Keine Timelapse-/RFID-Funktion geplant. Quellstand ausschließlich auf Draft-PR-Branch, nicht auf NAS bereitgestellt, Mobil- und Gerätetests ausstehend.
+
+## Integrierter Kandidat vom 29. November 2026
+
+Vorhandene mobile Speicheransicht gemeinsam um NAS-Archiv erweitert; Kopie/Move mit separater Originalentfernung, Restore unter neuem Namen, Video-/Downloadbereich, Fortschritt/Abbruch. Gemeinsamer echter MJPEG-Reader und Einstellungen für Licht-/Leerlaufautomatik; bestehende Vorschau/3D/AMS-/Profil-Erinnerungswege erhalten.
+
+337 lokale Python-Tests und synthetische Browserprüfungen; NAS-Testimage separat geprüft. **Noch kein Produktivwechsel**, A1 offline. [Betrieb und genaue Grenzen](../../docs/nas-archive.md).

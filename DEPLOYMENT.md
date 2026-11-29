@@ -2,6 +2,12 @@
 
 Stand: 29. November 2026. Das Repository enthält den geprüften Plus-Quellstand einschließlich aller neuen Python-Module. Persönliche Infrastruktur, Gerätezugänge, Bestandszahlen, private Sicherungspfade werden nicht veröffentlicht. Referenz-Image-Tags dienen als nachvollziehbare Versionsbezeichnungen, nicht als Zugangsdaten.
 
+## Neuer Kandidat – keine Produktivfreigabe bei Offline-Drucker
+
+Kandidat `bambu-spoolman-plus:nas-archive-20261129`: geprüfte/korrigierte Diagnose-, Phasen-, Kamera-/Licht- und Inaktivitätsfunktionen aus Draft #3 sowie neues persistentes NAS-Archiv. Lokal 337 Python-Tests unter Python 3.14.10; isolierte Python-3.11-NAS-Prüfung und genaue Browser-/Mountnachweise in [Archivdokumentation](docs/nas-archive.md). Bestehender Arbeitsbaum erhalten. Bisheriges Hauptimage, private Konfiguration, Daten und Compose konsistent gesichert, Prüfsummen/zweite Kopie/Testrestore erfolgreich.
+
+Der tatsächliche A1 ist offline. Daher keine Umschaltung, keine produktive Freigabe neuer Leerlaufautomatik, kein behaupteter realer Videopfad/Upload-/Licht-/Ausschaltversuch. Das unten dokumentierte bisherige Produktivimage bleibt unverändert aktiv. Das neue Archivverzeichnis ist vorbereitet; ein separates synthetisches NAS-Testmount wurde inklusive Persistenz geprüft. Vor Umschaltung sind aktueller sicherer Druckerzustand und lesende Geräte-/FTPS-Prüfung erforderlich. [Konkreter Betriebsblocker](llm-wiki/operations.md#nas-archiv-automatikkandidat--umschaltung-gesperrt).
+
 ## Aktueller produktiver Prüfstand
 
 Der vollständige lokale Bridge-Quellstand ist auf dem Referenz-NAS als `bambu-spoolman-plus:profile-memory-20261129` produktiv. Sämtliche Quelldateien wurden per SHA-256 mit dem laufenden Image verglichen. Bestehender Datenmount, drei vorhandene Netze, internes Inventar und Echtbetrieb blieben erhalten. Keine neuen Ports oder Fernzugriffsfreigaben.

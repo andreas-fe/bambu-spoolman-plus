@@ -834,6 +834,7 @@ def test_camera_light_requires_csrf_and_connected_mqtt(bridge, monkeypatch):
             b.telemetry.update({'lights_report': [{'node': 'chamber_light', 'mode': command['led_mode']}]}, b.normalized_color)
         return SimpleNamespace(rc=0)
     mqtt.publish.side_effect = report_light
+    b.mqtt_diagnostics.on_connect();b.mqtt_diagnostics.on_report();b.telemetry.update({'gcode_state':'IDLE'},b.normalized_color)
     for action in ('on', 'off'):
         assert client.post('/devices/light', data={'csrf_token': token, 'action': action}).status_code == 200
         call = next(c for c in reversed(mqtt.publish.call_args_list) if 'system' in json.loads(c.args[1]))
@@ -874,6 +875,8 @@ def test_power_off_requests_new_idle_state_independently_of_light(bridge, monkey
     fake_mqtt=Mock();fake_mqtt.is_connected.return_value=True
     monkeypatch.setattr(bridge,'mqtt_client',fake_mqtt)
     def fresh(_):
+        bridge.mqtt_diagnostics.on_connect();bridge.mqtt_diagnostics.on_report()
+        bridge._idle_evidence.update({key:(0,time.time()) for key in ('bed_target_temper','nozzle_target_temper','ams_status','ams_rfid_status','stg_cur')})
         bridge.telemetry.update({'gcode_state':'IDLE','lights_report':[{'node':'chamber_light','mode':'on'}]}, bridge.normalized_color)
     monkeypatch.setattr(bridge,'send_pushall',fresh)
     result=client.post('/devices/tapo',data={'csrf_token':token,'action':'off'})
@@ -917,6 +920,8 @@ def test_light_publish_without_printer_confirmation_is_not_success(bridge, monke
     mqtt.is_connected.return_value = True
     mqtt.publish.return_value = SimpleNamespace(rc=0)
     monkeypatch.setattr(bridge, 'mqtt_client', mqtt)
+    import time
+    bridge.mqtt_diagnostics.on_connect();bridge.mqtt_diagnostics.on_report();bridge.printer_status.update(state='IDLE',state_seen_at=time.time())
     monkeypatch.setattr(bridge.telemetry, 'wait_for_light', lambda *a, **k: False)
     response = client.post('/devices/light', data={'csrf_token': token, 'action': 'on'})
     assert response.status_code == 504
@@ -1704,3 +1709,80 @@ def test_confirmed_profile_is_recalled_and_failure_does_not_teach(bridge,monkeyp
     assert c.get('/api/ams/profile-choice',query_string=dict(slot='0',spool_id=sid)).json['selected']=='7'
     assert c.post('/devices/ams/filament',data=payload('-1')).status_code==200
     assert c.get('/api/ams/profile-choice',query_string=dict(slot='0',spool_id=sid)).json['selected']==''
+
+
+def test_reconnect_requires_new_positive_idle_evidence(bridge,monkeypatch):
+    import time
+    b=bridge;enable_internal(b);b.DRY_RUN=False
+    mqtt=Mock();mqtt.is_connected.return_value=True;mqtt.publish.return_value.rc=0;b.mqtt_client=mqtt
+    b.mqtt_diagnostics.on_connect();b.mqtt_diagnostics.on_report();b.printer_status.update(state='IDLE',state_seen_at=time.time())
+    assert not b.device_idle_evidence()
+    fields=('bed_target_temper','nozzle_target_temper','ams_status','ams_rfid_status','stg_cur')
+    b._idle_evidence.update({k:(0,time.time()) for k in fields})
+    assert b.shutdown_safety()
+    b.on_connect(mqtt,None,None,0)
+    assert not b.shutdown_safety() and not b.printer_status['state_seen_at']
+    b._idle_evidence.update({k:(0,time.time()) for k in fields});b.printer_status.update(state_seen_at=time.time())
+    assert not b.fresh_connection()
+    b.mqtt_diagnostics.on_report();assert b.shutdown_safety()
+    b._idle_evidence['ams_status']=(1,time.time());assert not b.shutdown_safety()
+    b._idle_evidence['ams_status']=(0,time.time());b._idle_evidence['nozzle_target_temper']=(200,time.time());assert not b.shutdown_safety()
+
+
+def test_archive_and_automation_routes_keep_csrf_and_missing_mount_fails(bridge):
+    c=bridge.app.test_client();c.get('/storage')
+    assert c.post('/storage/archive/start',data=dict(action='remove',id='a'*32)).status_code==403
+    assert c.post('/settings/idle-power-off',data=dict(enabled='on')).status_code==403
+    assert c.get('/api/storage/archive').status_code==503
+    assert c.get('/api/storage/videos?folder=/etc').status_code==400
+
+
+def test_manual_light_serializes_after_automatic_command_and_stale_auto_is_noop(bridge,monkeypatch):
+    import time,threading
+    b=bridge;client=Mock();client.is_connected.return_value=True;client.publish.return_value.rc=0;b.mqtt_client=client
+    b.printer_status.update(state='RUNNING',state_seen_at=time.time());b.mqtt_diagnostics.on_connect();b.mqtt_diagnostics.on_report()
+    entered=threading.Event();release=threading.Event();results=[]
+    def confirmed(sequence,action,timeout):
+        if action=='on':entered.set();assert release.wait(2)
+        results.append(action);return True
+    monkeypatch.setattr(b.telemetry,'wait_for_light',confirmed)
+    auto=threading.Thread(target=lambda:b.set_printer_light('on',automatic=True));auto.start();assert entered.wait(2)
+    manual=threading.Thread(target=lambda:b.set_printer_light('off'));manual.start();release.set();auto.join(2);manual.join(2)
+    assert results==['on','off'] and b.auto_light.status()['manual_override']
+    before=client.publish.call_count;b.printer_status['state_seen_at']=0
+    b.set_printer_light('on',automatic=True)
+    assert client.publish.call_count==before
+    b.printer_status.update(state='UNKNOWN',state_seen_at=time.time())
+    with pytest.raises(ConnectionError):b.set_printer_light('on')
+    assert client.publish.call_count==before
+
+
+def test_unconfirmed_phase_and_archive_lock_block_all_shutdown_guards(bridge):
+    import time
+    b=bridge;enable_internal(b);b.DRY_RUN=False
+    client=Mock();client.is_connected.return_value=True;b.mqtt_client=client
+    b.mqtt_diagnostics.on_connect();b.mqtt_diagnostics.on_report();b.printer_status.update(state='IDLE',state_seen_at=time.time())
+    for field in ('bed_target_temper','nozzle_target_temper','ams_status','ams_rfid_status','stg_cur'):b._idle_evidence[field]=(0,time.time())
+    assert b.shutdown_safety()
+    assert b.printer_storage.lock.acquire(False)
+    assert not b.shutdown_safety() and not b.auto_power_safe() and b.idle_power_snapshot()['busy']
+    b.printer_storage.lock.release();assert b.shutdown_safety()
+    b._idle_evidence['stg_cur']=(12,time.time());assert not b.shutdown_safety()
+    b._idle_evidence['stg_cur']=(-1,time.time());assert b.shutdown_safety()
+    b._idle_evidence['bed_target_temper']=(0,time.time()-100);assert not b.shutdown_safety()
+
+
+def test_idle_worker_token_is_header_only(monkeypatch):
+    import io
+    from bridge import tapo_worker
+    captured=[]
+    monkeypatch.setenv('AUTO_OFF_IDLE_TOKEN','synthetic-test-token')
+    monkeypatch.delenv('AUTO_OFF_JOB_ID',raising=False)
+    monkeypatch.setenv('WEB_USERNAME','')
+    def opened(request,timeout):
+        captured.append(request)
+        return io.BytesIO(b'{"safe":true}')
+    monkeypatch.setattr(tapo_worker.urllib.request,'urlopen',opened)
+    assert tapo_worker.printer_is_safe()
+    assert 'synthetic-test-token' not in captured[0].full_url
+    assert captured[0].get_header('X-idle-token')=='synthetic-test-token'

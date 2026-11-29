@@ -33,11 +33,16 @@ class IdlePowerOff:
             self.phase = 'waiting_status' if enabled else 'off'
             self.message = 'Warte auf bestätigten Geräte-Leerlauf.' if enabled else 'Inaktivitätsabschaltung deaktiviert.'
 
+    def new_session(self):
+        with self.lock:
+            if self.phase=='completed':self.attempted=False
+        self.activity()
+
     def activity(self):
         """Called only on an observed device activity/change, never on page reads."""
         with self.lock:
-            self.since, self.token, self.attempted = None, None, False
-            self.phase = 'waiting_status'
+            self.since, self.token = None, None
+            self.phase = 'error' if self.attempted else 'waiting_status'
             self.message = 'Geräteaktivität erkannt; Leerlaufzeit beginnt erneut.'
 
     def _eligible(self, sample):
@@ -51,12 +56,12 @@ class IdlePowerOff:
     def observe(self):
         sample = self.snapshot()
         with self.lock:
-            if not self.enabled:
-                return
+            if not self.enabled or self.attempted:
+                return sample
             if not self._eligible(sample):
-                self.since, self.token, self.attempted = None, None, False
+                self.since, self.token = None, None
                 self.phase = 'waiting_status'
-                self.message = 'Warte auf frischen Leerlauf ohne Druck- oder Geräteaktivität.'
+                self.message = sample.get('reason') or 'Warte auf frischen Leerlauf ohne Druck- oder Geräteaktivität.'
             elif self.since is None:
                 self.since = self.clock()
                 self.phase = 'countdown'

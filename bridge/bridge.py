@@ -1052,6 +1052,7 @@ def job_worker():
 telemetry = PrinterTelemetry()
 mqtt_diagnostics = MQTTDiagnostics()
 _device_signatures = {}
+_idle_evidence = {}
 ams_state = telemetry.ams
 printer_status = telemetry.status
 mqtt_client: mqtt.Client | None = None
@@ -1071,6 +1072,11 @@ def on_connect(client, userdata, flags, reason_code, properties=None):
     if code == 0:
         ams_boot_guard_until=time.monotonic()+60
         mqtt_diagnostics.on_connect()
+        printer_status['state_seen_at']=0
+        for key in list(printer_status):
+            if key.endswith('_seen_at'):printer_status[key]=0
+        _idle_evidence.clear()
+        idle_power.new_session()
         log("MQTT-Verbindung zum Bambu-Drucker hergestellt.")
         client.subscribe(f"device/{SERIAL}/report", qos=0)
         send_pushall(client)
@@ -1139,13 +1145,19 @@ def on_message(client, userdata, msg):
     try:
         data = json.loads(msg.payload.decode("utf-8"))
         p = data.get("print") or {}
-        if not p: return
-        mqtt_diagnostics.on_report()
+        if not isinstance(p,dict) or not p: return
+        if any(k in p for k in ('gcode_state','ams','stg_cur','mc_percent','bed_temper','nozzle_temper','hms')):
+            mqtt_diagnostics.on_report()
+        for key in ('bed_target_temper','nozzle_target_temper','stg_cur','ams_status','ams_rfid_status'):
+            if key in p:_idle_evidence[key]=(p[key],time.time())
+        if isinstance(p.get('ams'),dict):
+            for key in ('ams_status','ams_rfid_status'):
+                if key in p['ams']:_idle_evidence[key]=(p['ams'][key],time.time())
 
         started_to_enqueue=None
         state, filename, subtask, ams_map, ams_map2 = telemetry.update(p, normalized_color)
         # Count actual device changes, not page views or repeated status packets.
-        signals = {key:p[key] for key in ('gcode_state','stg_cur','bed_target_temper','nozzle_target_temper','hms','print_error') if key in p}
+        signals = {key:p[key] for key in ('gcode_state','stg_cur','bed_target_temper','nozzle_target_temper','hms','print_error','ams_status','ams_rfid_status') if key in p}
         for light in p.get('lights_report',[]) if isinstance(p.get('lights_report'),list) else []:
             if isinstance(light,dict) and light.get('node') and light.get('mode') in ('on','off'):
                 signals['light.'+str(light['node'])] = light['mode']
@@ -1284,11 +1296,21 @@ def display_remaining_time(printer):
 
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or store.session_secret()
 register_inventory(app, DB_PATH, INVENTORY_BACKEND == "internal")
+from bridge.operation_gate import file_operation
 light_command_lock = threading.Lock()
+@file_operation
 def set_printer_light(action, automatic=False):
     if not automatic:
         auto_light.manual()
     with light_command_lock:
+        if automatic and (auto_light.status()['manual_override'] or not fresh_connection()):return
+        if automatic and (printer_status.get('state') in ('RUNNING','PREPARE','PAUSE'))!=(action=='on'):return
+        if automatic and printer_status.get('state') not in ('RUNNING','PREPARE','PAUSE','IDLE','FINISH'):return
+        if automatic and not 0<=time.time()-printer_status.get('state_seen_at',0)<=30:return
+        if printer_status.get('state') not in ('IDLE','FINISH','PREPARE','RUNNING','PAUSE'):
+            raise ConnectionError('Unklarer Druckerzustand für Lichtsteuerung.')
+        if not fresh_connection() or not 0<=time.time()-printer_status.get('state_seen_at',0)<=30:
+            raise ConnectionError('Kein frischer Druckerstatus für Lichtsteuerung.')
         client = mqtt_client
         if client is None or not client.is_connected():
             raise ConnectionError('Drucker nicht verbunden.')
@@ -1470,7 +1492,8 @@ auto_light = AutoLight(set_printer_light, lambda: dict(
 
 devices_busy=register_devices(app, PRINTER_IP, ACCESS_CODE, printer_status, set_printer_light, refresh_printer_status,
                  shutdown_job_guard=lambda job_id:auto_power.permitted(job_id),
-                 shutdown_idle_guard=lambda token:idle_power.permitted(token))
+                 shutdown_idle_guard=lambda token:idle_power.permitted(token),
+                 shutdown_safety=lambda:shutdown_safety())
 
 
 def auto_power_safe(fresh=False):
@@ -1481,6 +1504,7 @@ def auto_power_safe(fresh=False):
         sequence=telemetry.state_sequence
         send_pushall(mqtt_client)
         if not telemetry.wait_for_state(sequence,timeout=6):return False
+    if not shutdown_safety():return False
     if fresh:
         return safe_to_power_off(printer_status)
     # A minute-based heartbeat must not restart a two-minute countdown every
@@ -1497,27 +1521,48 @@ def auto_power_switch(job_id):
 auto_power=AutoPowerOff(DB_PATH,auto_power_safe,auto_power_switch,log=log,
                        connected=lambda:bool(mqtt_client and mqtt_client.is_connected()))
 
+def fresh_connection():
+    snapshot=mqtt_diagnostics.snapshot(bool(mqtt_client and mqtt_client.is_connected()))
+    return bool(snapshot['connected'] and snapshot['last_report_at'] and snapshot['connected_at']
+                and snapshot['last_report_at']>=snapshot['connected_at'])
+
+def shutdown_safety():
+    from bridge.operation_gate import io_gate
+    return (fresh_connection() and not io_gate.files and not printer_storage.lock.locked()
+            and not ams_write_lock.locked() and device_idle_evidence())
+
+def device_idle_evidence():
+    # Positive zero targets and idle AMS/stage from THIS connection, no ambient cooldown requirement.
+    now=time.time()
+    for key in ('bed_target_temper','nozzle_target_temper','ams_status','ams_rfid_status','stg_cur'):
+        item=_idle_evidence.get(key)
+        if not item or not 0<=now-item[1]<=90:return False
+        try:
+            value=float(item[0])
+            if not math.isfinite(value) or value not in ((-1,0,255) if key=='stg_cur' else (0,)):return False
+        except (TypeError,ValueError):return False
+    return True
+
 def idle_power_snapshot():
     connected = bool(mqtt_client and mqtt_client.is_connected())
-    age = time.time() - printer_status.get('state_seen_at', 0)
     with store.connection() as db:
-        unresolved = bool(db.execute(
-            "SELECT 1 FROM jobs WHERE kind='PRINT' AND state NOT IN "
-            "('DONE','FAILED','REJECTED','CANCELLED_ZERO','CLOSED_NO_USAGE','DRY_RUN') LIMIT 1").fetchone())
-    heating = any(
-        printer_status.get(key, 0) and float(printer_status[key]) > 0
-        for key in ('bed_target_temp','nozzle_target_temp'))
-    return dict(connected=connected and INVENTORY_BACKEND=='internal' and not DRY_RUN,
-        state=printer_status.get('state'), active_job=bool(store.active_job_id()) or unresolved,
+        unresolved=bool(db.execute("SELECT 1 FROM jobs WHERE kind='PRINT' AND state NOT IN ('DONE','FAILED','REJECTED','CANCELLED_ZERO','CLOSED_NO_USAGE','DRY_RUN') LIMIT 1").fetchone())
+    return dict(connected=connected and fresh_connection() and INVENTORY_BACKEND=='internal' and not DRY_RUN,
+        state=printer_status.get('state'),active_job=bool(store.active_job_id()) or unresolved,
         other_power_automation=auto_power.status().get('enabled',False),
-        busy=bool(heating or (printer_status.get('state') == 'IDLE' and printer_status.get('stage') not in (None,0))),
-        fresh=connected and 0 <= age <= 90)
+        busy=not shutdown_safety(),fresh=0<=time.time()-printer_status.get('state_seen_at',0)<=90,
+        reason='Abschaltung gesperrt: frische Rückmeldung zu Zustand, Heizsollwerten, AMS und Druckphase erforderlich; laufende Transfers/Aufträge haben Vorrang.')
 
 def idle_power_switch(token):
+    save_feature_setting('idle_power_attempt_latch',True)
     from bridge.devices import TapoSwitch
-    return TapoSwitch().run(False, lambda: idle_power.permitted(token), expected_idle_token=token)
+    result=TapoSwitch().run(False, lambda: idle_power.permitted(token), expected_idle_token=token)
+    if result.get('on') is False:save_feature_setting('idle_power_attempt_latch',False)
+    return result
 
 idle_power = IdlePowerOff(auto_power_safe, idle_power_switch, idle_power_snapshot, log=log)
+from bridge.operation_gate import io_gate
+io_gate.on_file_end=idle_power.activity
 
 def feature_setting(key, default):
     with inventory_connection(DB_PATH) as db:
@@ -1531,6 +1576,10 @@ if not isinstance(initial_idle,dict):initial_idle={'enabled':True,'minutes':30}
 try:idle_power.configure(bool(initial_idle.get('enabled',True)), int(initial_idle.get('minutes',30)))
 except (ValueError,TypeError):idle_power.configure(False,30)
 auto_light.configure(feature_setting('auto_light_enabled',False) is True)
+if feature_setting('idle_power_attempt_latch',False) is True:
+    idle_power.attempted=True
+    idle_power.phase='error'
+    idle_power.message='Vorheriger Abschaltversuch: Ergebnis prüfen und Automatik bewusst erneut speichern.'
 
 def save_feature_setting(key, value):
     with inventory_connection(DB_PATH) as db:
@@ -1541,12 +1590,14 @@ def save_feature_setting(key, value):
 @app.post('/settings/idle-power-off')
 def configure_idle_power():
     try:
+        if idle_power.status()['phase']=='switching':raise ValueError('Abschaltversuch läuft; Ergebnis erst prüfen.')
         enabled=request.form.get('enabled')=='on'
         minutes=int(request.form.get('minutes','30'))
         if enabled and (INVENTORY_BACKEND!='internal' or DRY_RUN or not (os.getenv('TAPO_HOST') or os.getenv('TAPO_HOST_FILE'))):
             raise ValueError('Leerlauf-Abschaltung benötigt Echtbetrieb, internes Inventar und Tapo.')
         if minutes not in (15,30,60):raise ValueError('Ungültige Leerlaufzeit.')
         save_feature_setting('idle_power_config',dict(enabled=enabled,minutes=minutes))
+        save_feature_setting('idle_power_attempt_latch',False)
         idle_power.configure(enabled,minutes)
         if request.form.get('format')=='json':return jsonify(idle_power=idle_power.status())
         return redirect('/settings?saved=1')
@@ -2068,9 +2119,10 @@ function formatDateTime(value){if(!value)return '—';const date=new Date(value)
 function cell(row,val){const td=document.createElement('td');td.textContent=val??'';row.appendChild(td);}
 function refreshStatus(){fetch('/api/status').then(r=>r.json()).then(data=>{
  document.getElementById('state').textContent=data.printer.state;
- document.getElementById('stage-label').textContent=data.printer.stage_label||'—';
- document.getElementById('hms-summary').textContent=(data.printer.hms_errors||[]).map(e=>e.message+' ('+e.code+')').slice(0,2).join(' · ')||'Keine gemeldeten Fehler';
- document.getElementById('mqtt-summary').textContent=(data.mqtt?.status||'unbekannt')+' · Wiederverbindungen: '+(data.mqtt?.reconnects??0);
+ const stale=!data.mqtt?.connected||Date.now()/1000-(data.printer.state_seen_at||0)>90;
+ document.getElementById('stage-label').textContent=(data.printer.stage_label||'Keine aktuelle Phase')+(stale?' · veraltet/offline':'');
+ const hms=document.getElementById('hms-summary');hms.replaceChildren();if(stale)hms.append(document.createTextNode('Veraltet/offline · '));for(const e of (data.printer.hms_errors||[])){const a=document.createElement('a');a.href=e.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=e.module+' · '+e.severity+' · '+e.code;hms.append(a,document.createElement('br'))}if(!(data.printer.hms_errors||[]).length)hms.append(document.createTextNode('Keine gemeldeten Fehler (kein Vollständigkeitsnachweis)'));
+ document.getElementById('mqtt-summary').textContent=(data.mqtt?.status||'unbekannt')+' · Wiederverbindungen: '+(data.mqtt?.reconnects??0)+' · letzte gültige Meldung: '+(data.mqtt?.last_report_at?Math.round(Date.now()/1000-data.mqtt.last_report_at)+' s':'unbekannt');
  if(data.ams)updateAMS(data.ams,data.ams_mapping,data.printer);
  const illustration=document.querySelector('.printer-illustration');if(illustration)illustration.classList.toggle('printing',data.printer.state==='RUNNING');
  document.getElementById('progress').textContent=data.printer.progress+'%';

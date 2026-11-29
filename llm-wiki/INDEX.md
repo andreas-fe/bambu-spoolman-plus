@@ -7,6 +7,7 @@ Start: [Projektstand](PROJECT_STATE.md) → [Architektur](ARCHITECTURE.md) → b
 
 | Modul | Nachschlagen bei |
 |---|---|
+| [NAS-Archiv](modules/nas-archive.md) | Persistenz, FTPS-Transferjobs, Rückübertragung, Timelapse und Schaltsperren |
 | [printer](modules/printer.md) | MQTT, Status, Druckdateien, Druckstart |
 | [AMS](modules/ams.md) | Spulenwechsel mit Farbchip-Suche, Rollenbindung, Material/Farbe, gemerkte Drucksteuerung |
 | [RFID-Busquellen](rfid-ams-lite-research.md) | Originale AMS-Lite-Leser, NFC-Pakete, Firmwaregrenzen und passive Messoptionen |

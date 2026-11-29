@@ -12,6 +12,16 @@ Codequellen: [Dockerfile](../bridge/Dockerfile), [Compose](../docker-compose.yml
 - Nach Restore zuerst Backend, DRY_RUN, offene/unklare Aufträge, Zuordnungen und Abschaltautomatik prüfen. Unklare externe Buchungen oder Schaltversuche nicht einfach erneut auslösen.
 - Proxy/TLS ist optional über [Proxy-Beispiel](../docker-compose.proxy.example.yml); ein bestehendes Netz und Zugangsregeln müssen passen. PWA-Installation/Push benötigen passenden sicheren Browserkontext. Keine öffentliche Freigabe durch Wiki-Auftrag.
 
+## NAS-Archiv-/Automatikkandidat – Umschaltung gesperrt
+
+2026-11-29: vollständiger Kandidat `bambu-spoolman-plus:nas-archive-20261129` gebaut. Quelle: geprüfter und korrigierter Draft #3 plus lokales NAS-Archiv. Ausgangsimage bleibt `bambu-spoolman-plus:profile-memory-20261129`, gesund und in diesem Auftrag nicht gestoppt. Tatsächlicher Quellstand/Inspect/Modi/Netze/Mounts privat erfasst und mit vorherigem Manifest verglichen.
+
+Konsistente Datenbackups, Quellstand, private Konfiguration, Compose und bisheriges Hauptimage mit Prüfsummen sowie zweiter Kopie gesichert; separater nativer Testrestore und Integritäts-/Referenzprüfung bestanden. Testsuite verwendet ausschließlich synthetische Daten ohne produktiven Datenmount. Separates synthetisches NAS-Archiv-Bind-Mount inklusive Containerneustart, Index und Hash geprüft; zusätzliches späteres Produktivverzeichnis aus vorhandenem NAS-Datenpfad abgeleitet und vorbereitet. Keine tatsächlichen Hostpfade veröffentlichen.
+
+**Blocker:** A1 offline, keine aktuelle Leerlauf- oder FTPS-/Videopfadverifikation. Keine Produktivumschaltung, keine Aktivierung neuer Automatik im alten Container und kein fiktiver Datenabgleich nach Wechsel. Alte Daten/Bestände wurden durch diesen Auftrag nicht geschaltet oder gebucht. Tunnel/MCP bleibt beendet. Nächster Schritt: Drucker eingeschaltet und ohne aktiven Druck lesend prüfen; Status-/Heiz-/AMS-/Phasenbelege, echte Videoverzeichnisse und Uploadfähigkeiten prüfen; finale Sicherung, kontrollierter Stop, alten Compose um genau Archivmount/zugehörige Konfiguration ergänzen und freigegebenen Kandidaten aktivieren. Nach Start Health/Backend, Daten/Bindungen/Journal/Kosten/Einstellungen, bestehende Netze/Ports und Archiv testen. Default-Leerlauf 30 Minuten nur mit zuverlässig sperrender Schutzlogik freigeben; keine realen Ausschalt-/Druck-/AMS-/Löschtests daraus ableiten.
+
+Rollback bewahrt Altimage und alte private Konfiguration. Aktuelle Inventardaten und neue Archivdateien/Index niemals durch alte Sicherungen überschreiben. Ausführliche Bedienung, Sicherheitsbedingungen und Verifikation: [NAS-Archiv](../docs/nas-archive.md).
+
 ## Bereitstellung der Flussprofil-Erinnerung
 
 Hauptcontainer `bambu-spoolman-plus:profile-memory-20261129` läuft gesund. Vollständiges lokales `bridge/` aus dem erhaltenen Arbeitsbaum übernommen und alle Dateien im laufenden Image per SHA-256 bestätigt. Bisheriger Spulenwechsel-UX-Stand als Rückweg gesichert; kein Staging/Commit, kein Schemawechsel.

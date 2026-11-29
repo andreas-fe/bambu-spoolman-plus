@@ -15,10 +15,12 @@ def printer_is_safe():
     if os.getenv('AUTO_OFF_JOB_ID'):
         query='?'+urlencode({'job_id':os.environ['AUTO_OFF_JOB_ID']})
     elif os.getenv('AUTO_OFF_IDLE_TOKEN'):
-        query='?'+urlencode({'idle_token':os.environ['AUTO_OFF_IDLE_TOKEN']})
+        query=''
     else:
         query=''
     request = urllib.request.Request(f'http://127.0.0.1:{port}/api/printer/shutdown-status'+query)
+    if os.getenv('AUTO_OFF_IDLE_TOKEN'):
+        request.add_header('X-Idle-Token',os.environ['AUTO_OFF_IDLE_TOKEN'])
     username, password = os.getenv('WEB_USERNAME', ''), os.getenv('WEB_PASSWORD', '')
     if username:
         request.add_header('Authorization', 'Basic ' + base64.b64encode((username+':'+password).encode()).decode())

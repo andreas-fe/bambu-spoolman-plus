@@ -49,3 +49,9 @@ Bei mehr als 300.000 Druckbahnsegmenten schaltet die mobile Ansicht während Zie
 Desktop und PWA verwenden dieselbe Suchkomponente: Material, Bezeichnung/Farbname, Hersteller oder Spulen-ID. Einträge zeigen Farbe, Material, Hersteller und gerundetes Restgewicht; fehlende Angaben bleiben unbekannt. Andere Schachtbelegungen sind sichtbar gesperrt. Der Filter vergleicht Materialfamilie und exakte Farbe, ist erklärbar und abschaltbar. Druckermeldung und Bestandsbindung bleiben getrennt.
 
 Die Produkt-/Drucker-/Düsenbezogene Profil-Erinnerung gilt auf beiden Oberflächen und wird serverseitig gespeichert. Browserlokal ist nur die Reihenfolge zuletzt verwendeter Rollen. [Vollständiger Ablauf und Grenzen](user-guide.md#einmal-gewähltes-flussprofil-merken). 300 Python-Tests und synthetische Desktop-/Mobile-Browserprüfung bestanden; echte Bildschirmtastatur/Screenreader und neuer AMS-Schreibtest bleiben offen.
+
+## NAS-Archiv, Diagnose und Geräteautomatiken (Kandidat)
+
+Die vorhandene `/pwa/storage`-Ansicht verwendet dieselben Archivjobs/-APIs/-Bestätigungen wie Desktop: Kopieren, zweistufiges Verschieben, verifizierte Wiederherstellung, Videos, Fortschritt und Abbruch. Schließen der PWA beendet keinen bereits gestarteten Servertransfer; Abschaltungen bleiben währenddessen gesperrt. Neue Kameraimplementierung liest echte MJPEG-Frames und stoppt Retries/Reader bei Schließen, Verlassen oder Ausblenden. Einstellungen für Lichtautomatik und 15/30/60-Minuten-Geräteinaktivität sind vorhanden; Seitenbedienung setzt deren Gerätetimer nicht zurück. Diagnose-/Phasen-/MQTT-Frische bleiben von tatsächlicher Hardwarefreigabe getrennt.
+
+Produktivwechsel aktuell blockiert (A1 offline). Details und Testnachweise: [NAS-Archiv](nas-archive.md).

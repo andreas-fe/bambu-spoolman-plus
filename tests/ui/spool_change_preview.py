@@ -26,6 +26,8 @@ b.mqtt_client=None
 from flask import request,jsonify
 @b.app.before_request
 def preview_read_only():
+    b.printer_status['calibration_profiles_seen_at']=time.time()
+    b.printer_status['state_seen_at']=time.time()
     if request.method!='GET' or request.path.startswith('/devices/'):
         return jsonify(error='Synthetic preview: device and write routes blocked.'),403
 b.app.run(host='127.0.0.1',port=5088,use_reloader=False)

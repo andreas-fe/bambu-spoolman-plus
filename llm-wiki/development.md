@@ -43,3 +43,9 @@ Optionales Browserwerkzeug außerhalb des Projekts installieren: `npm install --
 2026-11-29: Chromium 1440×1000 und 390×844, Suche nach Hersteller/Material/Name/ID, Tastatur/Enter/Escape, gesperrte Doppelbindung, Transparenz/ungültige Farbe, explizite Kalibrierungswahl, kein horizontaler Überlauf bestanden; Aufnahmen visuell geprüft. Zusätzlich `node --check` beider JS-Dateien und vollständige Python-Suite: 297 bestanden. Reale Bildschirmtastatur/Screenreader und Geräte-Rücklesen sind durch diese Prüfung nicht bestätigt.
 
 Erweiterung 2026-11-29: Die synthetische UI-Fixture enthält eine bestätigte Beispiel-Profilzuordnung. Browserprüfung erwartet für diese Rolle automatische Vorauswahl und prüft anschließende manuelle Standardwahl auf beiden Oberflächen. Python-Suite aktuell 300 Tests erfolgreich; Memory-/Bridge-Tests prüfen Persistenz und Lernen ausschließlich nach Erfolg. Keine Hardwarebefehle aus diesen Tests.
+
+## Synthetische Archiv-/Betriebsprüfung
+
+`python -m pytest -q` umfasst Archiv/FTPS-/MQTT-/Tapo-Mocks, interlock, Neustarts und Header-/CSRF-Prüfung. Der neue UI-Server `python tests/ui/operations_preview.py` startet ohne Worker auf Loopback, benutzt ausschließlich temporäre Daten und blockiert physische Geräterouten. Mit vorhandenem Playwright: `NODE_PATH=/tmp/spool-ux-browser/node_modules PLAYWRIGHT_BROWSERS_PATH=/tmp/spool-ux-browsers node tests/ui/operations.cjs`. Danach Server beenden. Die UI-Fixture bietet synthetisches `/timelapse`, keinen echten Gerätenachweis.
+
+Aktuell lokal Python 3.14.10; für die Produktionskompatibilität wurde die vollständige Suite zusätzlich in einem getrennten Python-3.11-NAS-Testimage ohne Netzwerk und ohne produktiven Datenmount ausgeführt. Node ist nur in der lokalen Browser-/Syntaxumgebung vorhanden; zwei Node-Tests sind im NAS-Testimage deshalb übersprungen. Konkrete Zählstände im aktuellen Betriebsnachweis; nicht mit historischen 300 Tests verwechseln.

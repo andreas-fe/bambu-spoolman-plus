@@ -21,3 +21,9 @@ Produktiver Rückbau 2026-11-28: vollständiger lokaler Bridge-Stand als `bambu-
 ## Inaktivitätsabschaltung · Draft 2026-11-29
 
 Zusätzlich zur bisherigen jobbezogenen [auto_power](../../bridge/auto_power.py) nutzt [idle_power](../../bridge/idle_power.py) eine getrennte, einstellbare Einmalautomatik (15/30/60 Minuten, Nutzerwahl aktiviert + 30). Zeit zählt nur durchgängig beobachteten Online-Leerlauf; neue Geräteaktivität, Verbindungsverlust, unbekannter Zustand, Aufheizen, laufende/ungeklärte Druckjobs oder laufende Job-Abschaltautomatik sperren. Browserbedienung allein ist nicht das Geräte-Aktivitätssignal. Startzeit ist absichtlich flüchtig; nach Neustart nicht rückwirkend rechnen. Der isolierte [tapo_worker](../../bridge/tapo_worker.py) validiert kurz vor dem Ausschalten einen nur einmal gültigen Idle-Token über `/api/printer/shutdown-status`. Unbestätigter Schaltversuch wird nicht blind wiederholt. Keine neue hardcodierte Abkühltemperatur: der Nutzer will keine pauschale Wartezeit bis Betttemperatur/Hotend Raumtemperatur. Entwurf nur Branch, kein Schalt- oder Hardwaretest. Einzelne Sicherheitsbedingungen vor Freigabe am A1 prüfen.
+
+## Integrierter Kandidat vom 29. November 2026
+
+Neue Nutzerentscheidung: Inaktivität aktiviert/30 Minuten, 15/30/60 wählbar, PWA-Nutzung zählt nicht. Positive frische Meldungen derselben Verbindung zu Zustand, Null-Heizsollwerten, AMS/RFID und Phase erforderlich. Alle Abschaltpfade berücksichtigen Datei-/Archiv-/Restore-Sperre. Neustart zählt nicht rückwirkend; unbestätigter Versuch bleibt persistent gesperrt. Kein Zwang zu Raumtemperatur, aber aktive/unklare Heizsollwerte sperren.
+
+337 lokale Python-Tests und synthetische Browserprüfungen; NAS-Testimage separat geprüft. **Noch kein Produktivwechsel**, A1 offline. [Betrieb und genaue Grenzen](../../docs/nas-archive.md).

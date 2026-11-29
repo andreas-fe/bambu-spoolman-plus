@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2026-11-29 · NAS-Archiv und korrigierte Betriebsoptimierungen (Kandidat)
+
+Draft #3 nach Quell-/Produktivabgleich integriert und sicherheitsrelevante Punkte korrigiert: HMS-Bitfelder/Module, MQTT-Reconnect-Frische, tatsächlicher MJPEG-Reader für Desktop/PWA, manuelle Lichtpriorität, positive Inaktivitätsbelege und persistente Fehlversuchssperre. Gemeinsamer Transfer-/Schaltinterlock für alle eigenen Abschaltpfade. Separates NAS-Archiv mit persistenten Jobs, Streaming/Hashkontrolle, zweistufigem Move, eindeutiger Restore-Datei und vollständigem Rücklesen, Video-/Download-/MP4-Range-Unterstützung sowie Desktop/PWA-Oberfläche.
+
+337 lokale Tests, isolierte NAS- und synthetische Browser-/Mountprüfungen; genaue Ergebnisse und Grenzen in [NAS-Archiv](docs/nas-archive.md). Kein Produktivwechsel: A1 offline, echte Leerlauf-/FTPS-/Videopfadfreigabe fehlt. Keine Hardware-Schreibaktion. Bisheriges Image und Daten bleiben erhalten.
+
 ## 2026-11-29 · Vollständiger Produktivstand und Dokumentation veröffentlicht
 
 Öffentliche Dokumentation zu Desktop/PWA, visueller Spulensuche und gemerkter Flusskalibrierung aktualisiert. Neue ausführliche Funktions-/Betriebsübersicht, aktualisierte Bedienung/Architektur/Prüfgrenzen und synthetische Screenshots. Vollständiger bereits produktiver Quellstand inklusive bisher noch fehlender Module und Tests; 300 lokale Tests bestanden. Private Daten und Konfigurationen nicht veröffentlicht. [Aktueller Stand](docs/current-state.md).

@@ -24,7 +24,7 @@ def register_pwa(app, snapshot, spools):
     @app.get('/pwa/<name>')
     def asset(name):
         types = {'app.js':'application/javascript', 'style.css':'text/css',
-                 'spool-picker.js':'application/javascript', 'spool-picker.css':'text/css',
+                 'camera-stream.js':'application/javascript', 'spool-picker.js':'application/javascript', 'spool-picker.css':'text/css',
                  'manifest.webmanifest':'application/manifest+json', 'sw.js':'application/javascript', 'icon.svg':'image/svg+xml', 'icon-192.png':'image/png', 'icon-512.png':'image/png'}
         if name not in types:
             return Response('Nicht gefunden', status=404)

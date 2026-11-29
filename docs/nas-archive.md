@@ -1,0 +1,86 @@
+# NAS-Druckarchiv, Diagnose und Geräteautomatiken
+
+Stand: 29. November 2026. Implementierter und synthetisch geprüfter Kandidat auf Basis von Draft-PR #3. **Noch nicht produktiv umgeschaltet:** Der A1 ist offline; aktueller Leerlauf und seine tatsächlichen Videoverzeichnisse sind nicht verifiziert. Das bisherige Produktivimage bleibt unverändert aktiv. Prüf-/Betriebsstand: [Deployment](../DEPLOYMENT.md).
+
+## Bestehende Speicherverwaltung erweitern
+
+Desktop `/storage` und mobile PWA `/pwa/storage` behalten Dateifilter, Sortierung, Bild-/3D-Vorschau, Druckplattenwahl, Filamentvorprüfung, Druckstart und Umbenennen. Das NAS-Archiv ergänzt dieselbe Ansicht, dieselben Sitzungs-/CSRF-Regeln und denselben FTPS-Client mit gemeinsamer Zugriffssperre. Es ist kein Ersatz für den Druckerspeicher und kein Spulen-/Inventararchiv.
+
+### Kopieren und Verschieben
+
+1. Im Druckerspeicher das passende Verzeichnis öffnen und genau eine Datei auswählen.
+2. **Auswahl ins Archiv kopieren** erhält das Druckeroriginal. **Auswahl ins Archiv verschieben** führt zunächst dieselbe gesicherte Kopie aus.
+3. Den Hintergrundauftrag mit Phase und Bytefortschritt verfolgen. Schließen der Seite beendet keinen Serverauftrag. Nach erneutem Öffnen wird ein noch laufender Job wieder angezeigt.
+4. Erst nach vollständigem Download, bestätigter Größe, erneutem Quellvergleich, vollständigem zweitem Quell-Hash und lokalem SHA-256-Vergleich wird die Datei atomar als fertiges Archiv veröffentlicht.
+5. Zum Verschieben anschließend am verifizierten Archiveintrag **Druckeroriginal entfernen** ausdrücklich bestätigen. Archivhash, Originalhash, Quelle, Leerlauf und Auftragsabhängigkeiten werden erneut geprüft. Eine Kopie allein löst nie eine Löschung aus.
+
+Quellgröße, Name, Verzeichnis und Druckerzeitangabe gehören zur signierten Auswahl. Gleiche Namen oder gleich große unterschiedliche Dateien überschreiben einander nicht: Archive erhalten interne zufällige IDs. Die ursprüngliche Bezeichnung bleibt in den Metadaten und im Downloadnamen erhalten. Das Archiv zeigt als Originalstatus den letzten bestätigten Vorgang, keine erfundene aktuelle Existenzprüfung.
+
+### Wiederherstellen
+
+Eine Druckdatei im Archiv wählen, Ziel `/cache`, `/model` oder `/` bewusst festlegen und bestätigen. Zur Vermeidung von Kollisionen erhält sie einen neuen Namen mit `-archiv-<zufällige-ID>`; `.gcode.3mf` bleibt als vollständige Endung erhalten. Bestehende Druckerdateien bleiben erhalten. Ein temporärer `.part`-Upload wird vollständig zurückgelesen und auf SHA-256 geprüft, anschließend umbenannt und nochmals anhand der Liste, Größe und vollständigen Prüfsumme bestätigt. Erst dann ist der Auftrag erfolgreich und die normale Druckerliste wird neu geladen.
+
+Eine wiederhergestellte `.gcode.3mf` ist bereits geslict. Trotzdem aktuelle AMS-Belegung, Material, Düse und Druckerprofil über die vorhandene Vorprüfung prüfen. Wiederherstellung löst keinen Druck und keine AMS-Änderung aus. Reine `.gcode`-Dateien können übertragen werden, haben aber weiterhin keine 3MF-Platten-/Modellvorschau.
+
+Der FTP-Server bietet keine portable atomare „Umbenennen, aber niemals ersetzen“-Operation gegenüber anderen externen Clients. Die App serialisiert ihre eigenen Operationen, prüft Kollisionen und verwendet deshalb neue nicht vorhersagbare Namen statt des Originalnamens. Während eines Transfers keine konkurrierenden Uploads, Umbenennungen oder Löschungen über andere Programme durchführen. Die App kann fremde Clients und physische Bedienung nicht sperren.
+
+### Timelapse
+
+Es werden ausschließlich vorhandene `.avi` und `.mp4` kopiert; Originalformat bleibt erhalten. Es gibt keine eigene Aufnahme, automatische Archivierung, Konvertierung, Druckkopfbewegung oder Prime-Tower-Steuerung. Smooth Timelapse und Prime Tower bleiben Einstellungen in Bambu Studio.
+
+Videopfade werden über `NAS_ARCHIVE_VIDEO_FOLDERS` erst nach tatsächlicher lesender Prüfung des konkreten Geräts freigegeben. Beispiel `/timelapse` ist **kein Nachweis**, dass dieser Pfad auf jedem A1 existiert. Ohne verifizierten Pfad bleibt die Videoliste gesperrt. Aktuell ist die reale Prüfung wegen Offline-Zustand offen; es wird kein Pfad produktiv behauptet.
+
+Archivierte Videos können heruntergeladen werden; MP4 wird mit geeignetem MIME-Typ und HTTP-Range-Unterstützung für Browserwiedergabe angeboten. Wiedergabe hängt zusätzlich vom enthaltenen Codec/Browser ab. AVI wird im Original heruntergeladen. Videos werden nicht zurück auf den Drucker übertragen.
+
+## Persistenz und Konfiguration
+
+| Name | Bedeutung |
+|---|---|
+| `BRIDGE_ARCHIVE_DIR` | Bewusst vorbereitetes persistentes Verzeichnis auf dem Docker-Host; Compose bindet es getrennt von den bisherigen Daten nach `/app/archive` ein |
+| `NAS_ARCHIVE_DIR` | Containerpfad des separaten Archivmounts; Compose setzt `/app/archive` |
+| `NAS_ARCHIVE_VIDEO_FOLDERS` | Kommagetrennte, tatsächlich geprüfte einzelne Verzeichnisse; ohne Freigabe leer |
+| `settings.idle_power_config` | Gewünschte Inaktivitätsabschaltung, aktiviert und 30 Minuten; wählbar 15/30/60 |
+| `settings.auto_light_enabled` | Bewusst wählbare Lichtautomatik, standardmäßig aus |
+| `settings.idle_power_attempt_latch` | Neustartfeste Sperre eines begonnenen, nicht sicher abgeschlossenen Leerlauf-Schaltversuchs |
+
+Hostpfade ausschließlich privat konfigurieren. Die Anwendung akzeptiert kein fehlendes Verzeichnis, keinen fehlenden separaten Mount und keinen schreibgeschützten oder symbolisch umgeleiteten Archivpfad. Es werden keine freien Speicherwerte geraten.
+
+Im Archiv liegen `archive.sqlite3` mit Metadaten/Jobs und `<ID>.data` mit den Originalbytes. `.partial`-Dateien sind niemals fertige Archivdateien. Metadaten und Dateien gemeinsam sichern; der Inventarexport ersetzt dieses Backup nicht. Persistenz ist unabhängig vom Containerimage und der Inventardatenbankmigration. Dateirechte des tatsächlichen Containerbenutzers am Mount prüfen. Keine Hostpfade per API veröffentlichen.
+
+### Fehler, Abbruch und Neustart
+
+Transfers verwenden 64-KiB-Blöcke und gedrosselte Fortschrittsaktualisierung. Größenänderung, abweichende Prüfsumme, fehlender Speicher, Offline/Aktivität oder verweigerter FTPS-Upload führen zu Fehler und keiner automatischen Löschung/Wiederholung. Abbruch wird beim nächsten Datenblock beziehungsweise der nächsten Sicherheitsprüfung wirksam; Netzwerk-Timeouts können die Reaktion verzögern.
+
+Ein Prozessneustart markiert laufende Jobs als **unterbrochen**. Keine automatische Fortsetzung und kein automatisches Entfernen von Originalen. Bereits verifizierte Archive bleiben erhalten; nicht veröffentlichte NAS-Teildateien bleiben unsichtbar. Ein temporärer Uploadname wird im Job gespeichert. Nach Verbindungsfehler oder Absturz kann eine einzigartige `.part`-Datei auf dem Drucker verbleiben; ihre Bereinigung ist dann nicht sicher bestätigt und muss bewusst geprüft werden. Ein Fehler nach dem endgültigen Umbenennen kann ebenfalls eine bereits vorhandene vollständige Zieldatei hinterlassen: normale Dateiliste prüfen, nicht blind wiederholen.
+
+Fehlerhafte/schreibgeschützte Mounts werden angezeigt. Falls auch das Persistieren eines Fehlerzustands scheitert, bleibt der aktuelle Fehler im Prozess sichtbar; beim Neustart gilt der letzte unvollständige Job als unterbrochen. Inventar, Aufträge, Kosten, Profil-Erinnerungen und Buchungsjournal werden durch Archivjobs nicht verändert.
+
+## Diagnose und Druckphasen
+
+HMS und `print_error` werden deltafest getrennt behandelt. Explizit leere HMS-Liste und `print_error=0` löschen nur den jeweiligen Teil. Bekannte Modulkennungen und Schweregrade stammen aus den Bambu-Studio-Feldern; unbekannte Ursachen werden nicht erfunden. Der Diagnose-Link enthält ausschließlich validierten Hexcode und verweist auf Bambu. Es wird keine zusätzliche Fehlerhistorientabelle mit jedem MQTT-Report beschrieben.
+
+Korrektur gegenüber Draft #3: HMS-Modul 0x07 ist AMS, 0x08 Druckkopf; der Schweregrad kommt aus dem oberen Teil von **code**, nicht aus der Modulnummer in **attr**. Quellen: [DevHMS.cpp](https://github.com/bambulab/BambuStudio/blob/master/src/slic3r/GUI/DeviceCore/DevHMS.cpp), [DevHMS.h](https://github.com/bambulab/BambuStudio/blob/master/src/slic3r/GUI/DeviceCore/DevHMS.h). Druckphasen basieren auf `stg_cur`, mit neutraler unbekannter Phase und Zurücksetzen bei neuem Auftrag; Fortschritt und Restzeit bleiben erhalten. [Offizielle Phasenbezeichnungen](https://github.com/bambulab/BambuStudio/blob/master/src/slic3r/GUI/DeviceManager.cpp).
+
+MQTT-Diagnose zeigt Verbindung, letzten gültigen Statusreport, Alter und Reconnects. Ein neuer Verbindungsaufbau verwirft alte Frischebelege; bloße Befehlsantworten bestätigen keinen aktuellen vollständigen Gerätezustand. Es bleibt genau die bestehende permanente MQTT-Verbindung mit bestehendem Heartbeat/Full-Status-Weg. Kamera nutzt den bestehenden LAN-Stream, liest tatsächliche MJPEG-Frames, erkennt EOF/Timeout und versucht höchstens fünf Wiederverbindungen mit 1/2/4/8/15 Sekunden Backoff. Erst 30 Sekunden kontinuierliche Bilder setzen die Fehlerzählung zurück. Manuelles Schließen, Seitenwechsel/Ausblenden stoppen Reader, Timer und weitere Versuche auf Desktop und PWA.
+
+## Licht und Inaktivitätsabschaltung
+
+Lichtautomatik: Bei erkanntem Druckbeginn einschalten, nach bestätigtem Druckende verzögert ausschalten. Manuelle Bedienung hat im laufenden Zyklus Vorrang. Automatik und manuelle Befehle nutzen dieselbe serialisierte Befehls-/Bestätigungsfunktion. Kein Erfolg allein durch MQTT-Versand; unklare/veraltete Zustände lösen keine automatische Lichtänderung aus. Option in Desktop-Einstellungen und PWA. Keine neue MQTT-Verbindung.
+
+**Nutzerentscheidung:** Leerlaufabschaltung aktiviert, 30 Minuten, wählbar 15/30/60. Im Kandidaten umgesetzt, wegen fehlender Hardwarefreigabe noch nicht produktiv aktiviert. Voraussetzung ist kontinuierlich beobachtetes, explizites `IDLE` ohne offene Aufträge und ohne parallel aktivierte auftragsbezogene Automatik. Frische Meldungen aus derselben MQTT-Verbindung zu Heizsollwerten, AMS/RFID-Status und Druckphase müssen eindeutig unaktiv sein. Fehlend, unbekannt, veraltet oder aktiv bedeutet Sperre. `FINISH` allein zählt nicht als `IDLE`.
+
+Druckstart, PREPARE/RUNNING/PAUSE, Aufheizen, Kalibrierung, AMS-Aktivität, relevante gemeldete Zustandswechsel und Dateioperationen setzen zurück oder sperren. PWA-Seitenaufrufe sind keine Geräteaktivität. Dateioperationen, Archivierung, Wiederherstellung und Licht-/Steckdosenaktionen nutzen eine gemeinsame Prozesssperre. Nach Transferende beginnt eine neue beobachtete Leerlaufzeit. Alle Abschaltwege berücksichtigen diese Sperre, auch bei geschlossener PWA. Der isolierte Tapo-Prozess prüft unmittelbar vor `off` den Elternprozess erneut; das kurzlebige Leerlauftoken wird als Header übertragen, nicht in URLs protokolliert.
+
+Nach Neustart wird keine zuvor verstrichene Leerlaufzeit angerechnet. Ein unbestätigter Abschaltversuch bleibt auch nach Neustart gesperrt; Zustand prüfen und die Automatik bewusst erneut speichern. Die bestehende auftragsbezogene Abschaltung bleibt getrennt und wird nicht parallel ausgelöst. Es gibt **keinen** Zwang, reale Bett-/Düsentemperaturen auf Raumtemperatur abzukühlen; aktive oder unbekannte Heizsollwerte sperren dagegen.
+
+Grenze: Nicht über MQTT gemeldete manuelle Bewegungen/Bedienhandlungen können nicht zuverlässig erkannt werden. Fehlende positive Belege werden deshalb nicht als Inaktivität interpretiert. Auf einem Gerät, das die erforderlichen Felder nicht zuverlässig meldet, muss die Abschaltung gesperrt bleiben; die Schutzlogik wird dafür nicht gelockert.
+
+## Verifikation und Betriebsfreigabe
+
+337 Python-Tests lokal unter Python 3.14.10; Syntaxprüfung der Python-Module und PWA-/Kamera-/Spulensuche-JavaScripts erfolgreich. Im isolierten Python-3.11-NAS-Testimage: 335 bestanden, zwei Node-Tests mangels Node übersprungen; beide Node-Prüfungen lokal erfolgreich. Synthetische FTPS-/MQTT-/Tapo-Komponenten, keine produktiven Datenmounts in der Testsuite. 32-MiB-Video mit weniger als 4 MiB gemessenem Python-Allokationspeak; verifizierte Kopie/Wiederherstellung, Abbruch, Manipulation, Konflikte, fehlender Speicher, Pfad-/Symlinkschutz, Header-/CSRF-Schutz und Neustart geprüft. Desktop-/Mobile-Browserprüfungen erfolgreich. Separates NAS-Testarchiv über Containerneustart inklusive Hash/Metadaten bestätigt.
+
+Produktiv aktuell unverändert `bambu-spoolman-plus:profile-memory-20261129`. Kandidat `bambu-spoolman-plus:nas-archive-20261129` gebaut; Sicherungen von Daten, Konfiguration, Compose, Quellstand und bisherigem Image mit Prüfsummen und zweiter Kopie verifiziert, isolierter Testrestore erfolgreich. Neues Archivverzeichnis aus tatsächlich vorhandener NAS-Umgebung abgeleitet und vorbereitet, aber noch nicht in Produktion eingebunden. Kein Produktivstop, kein realer Druck-/AMS-/Licht-/Tapo- oder Dateilöschtest.
+
+Vor Umschaltung fehlen: eingeschalteter A1 mit frischem bestätigtem Leerlauf, lesende FTPS-/Videoverzeichnisprüfung und sichere Bewertung der tatsächlich gemeldeten Inaktivitätsfelder. Danach finale Sicherung bei gestoppter Bridge, bisherige Compose-Konfiguration um genau den Archiv-Bind-Mount ergänzen, vollständigen Kandidaten starten und Daten/Modi/Netze/Ports vergleichen. Nicht erreichbare Hardware ist keine erfolgreiche Freigabe.
+
+Rollback: bisherigen Quellstand, Image und private Compose-/Umgebungskonfiguration wieder einsetzen. Aktuelle Inventardaten und neue Archivdateien nicht überschreiben oder löschen. Archivverzeichnis inklusive Index erhalten, auch wenn das alte Image es nicht darstellt. Vorhandene Backups sind geschützt und kein Bestandteil des Git-Repositories.
