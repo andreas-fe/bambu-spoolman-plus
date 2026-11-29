@@ -1946,6 +1946,9 @@ HTML_TEMPLATE = r"""
     <div><span class="muted">Datei:</span> <strong id="subtask">{{ printer.subtask_name or '—' }}</strong></div>
     <div><span class="muted">Voraussichtliche Restzeit:</span> <strong id="remaining-time">{{printer|remaining_time}}</strong><div class="muted small">Schätzung des Druckers</div></div>
     <div><span class="muted">Aktiver Schacht:</span> <strong id="active">{{ printer.active_slot_label }}</strong></div>
+    <div><span class="muted">Druckphase:</span> <strong id="stage-label">{{printer.stage_label or '—'}}</strong></div>
+    <div><span class="muted">Diagnose:</span> <span id="hms-summary">{% if printer.hms_errors %}{{printer.hms_errors[0].message}} ({{printer.hms_errors[0].code}}){% else %}Keine gemeldeten Fehler{% endif %}</span></div>
+    <div><span class="muted">MQTT:</span> <span id="mqtt-summary">Wird geprüft …</span></div>
   </div>
 </section>
 
@@ -2051,6 +2054,9 @@ function formatDateTime(value){if(!value)return '—';const date=new Date(value)
 function cell(row,val){const td=document.createElement('td');td.textContent=val??'';row.appendChild(td);}
 function refreshStatus(){fetch('/api/status').then(r=>r.json()).then(data=>{
  document.getElementById('state').textContent=data.printer.state;
+ document.getElementById('stage-label').textContent=data.printer.stage_label||'—';
+ document.getElementById('hms-summary').textContent=(data.printer.hms_errors||[]).map(e=>e.message+' ('+e.code+')').slice(0,2).join(' · ')||'Keine gemeldeten Fehler';
+ document.getElementById('mqtt-summary').textContent=(data.mqtt?.status||'unbekannt')+' · Wiederverbindungen: '+(data.mqtt?.reconnects??0);
  if(data.ams)updateAMS(data.ams,data.ams_mapping,data.printer);
  const illustration=document.querySelector('.printer-illustration');if(illustration)illustration.classList.toggle('printing',data.printer.state==='RUNNING');
  document.getElementById('progress').textContent=data.printer.progress+'%';
