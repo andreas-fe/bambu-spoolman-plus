@@ -42,7 +42,7 @@ class IdlePowerOff:
 
     def _eligible(self, sample):
         return (bool(sample.get('connected'))
-                and sample.get('state') in ('IDLE', 'FINISH')
+                and sample.get('state') == 'IDLE'
                 and not sample.get('active_job')
                 and not sample.get('other_power_automation')
                 and not sample.get('busy')
