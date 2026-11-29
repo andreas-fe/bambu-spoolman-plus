@@ -9,4 +9,6 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r bridge/requirements.txt pytest
+      - run: python -m compileall -q bridge
+      - run: node --check bridge/pwa/app.js
       - run: python -m pytest -q
