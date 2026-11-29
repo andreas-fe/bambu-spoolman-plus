@@ -12,6 +12,7 @@ if __package__ in (None, ""):
 from bridge.inventory_db import apply_migrations, connection as inventory_connection
 from bridge.inventory_service import InventoryService, InventoryError
 from bridge.inventory_api import register_inventory, spoolman_view
+from bridge.preflight import review_plate
 from bridge.devices import register_devices
 from bridge.printer_telemetry import PrinterTelemetry, AMSCommandRejected
 from bridge.ui import render_ui, SETTINGS_PAGE
@@ -19,6 +20,7 @@ from bridge.ams_ui import AMS_PANEL
 from bridge.device_visuals import A1_VISUAL
 from bridge.materials import materials_match, material_family, MATERIAL_FAMILY_PATTERN
 from bridge.ams_control import filament_payload, slot_write_reason
+from bridge.calibration_memory import recalled_choice, remember_choice
 from bridge.pressure_advance import calibration_choice
 from bridge.ams_selection import selection_fingerprint, spool_matches
 from bridge.auto_power import AutoPowerOff
@@ -1197,6 +1199,9 @@ def on_message(client, userdata, msg):
             if j_id:
                 record_cost_event(j_id,False)
                 enqueue_job(j_id)
+                try:
+                    if not DRY_RUN and store.get_job(j_id)['kind']=='PRINT':push_service.finished(j_id)
+                except Exception:logger.warning('Druckende-Benachrichtigung nicht vorgemerkt; Verbrauchsverarbeitung läuft unabhängig weiter.')
         elif state in ("FAILED", "CANCEL", "CANCELLED", "CANCELED", "STOPPED", "ERROR"):
             j_id = store.close_active_job('CANCEL_PENDING', f'Status: {state}')
             if j_id:
@@ -1336,6 +1341,38 @@ def storage_context():
     return dict(model=os.getenv('BAMBU_MODEL','Bambu Lab A1'),nozzle=printer_status.get('nozzle_diameter'),slots=slots)
 
 
+def readonly_preflight_context():
+    """Snapshot only: no pushall, printer changes, FTPS start or IDLE requirement."""
+    from bridge.print_start import pressure_status
+    mapping=load_mapping()
+    spools=fetch_spoolman_spools()
+    by_id={str(s['id']):s for s in spools}
+    slots=[]
+    now=time.time()
+    for key in ('0','1','2','3','external'):
+        spool=by_id.get(str(mapping.get(key)),{})
+        tray=ams_state.get(int(key),{}) if key!='external' else {}
+        filament=spool.get('filament') or {}
+        available=bool(spool) if key=='external' else bool(
+            tray.get('known') and tray.get('available') and
+            0<=now-tray.get('seen_at',0)<=120)
+        slots.append(dict(slot=key,available=available,spool_id=spool.get('id'),
+                          material=(spool.get('material','') if key=='external' else tray.get('material','')),
+                          color=(spool.get('clean_color','') if key=='external' else tray.get('color','')),
+                          spool_material=spool.get('material') or filament.get('material',''),
+                          spool_color=spool.get('clean_color','')))
+    return dict(model=os.getenv('BAMBU_MODEL','Bambu Lab A1'),
+                nozzle=printer_status.get('nozzle_diameter'),
+                state=printer_status.get('state'),
+                connected=bool(mqtt_client and mqtt_client.is_connected()),
+                inventory_available=bool(spoolman_status.get('connected')),
+                slots=slots,spools=spools)
+
+
+def readonly_preflight(metadata,plate,mapping=None):
+    return review_plate(metadata,plate,readonly_preflight_context(),mapping)
+
+
 def storage_prepare(entry,metadata,choice):
     from bridge.print_start import prepare_start
     if storage_blocked(entry['name']):raise ValueError('Datei wird noch für einen offenen Auftrag benötigt.')
@@ -1384,7 +1421,7 @@ def storage_history(name):
     return [{**dict(r),'cost_label':print_costs.history_label(r['id'])} for r in rows if storage_name(name) in (storage_name(r['filename']),storage_name(r['subtask_name']))][:30]
 
 
-printer_storage=register_storage(app,storage_ftp,storage_blocked,storage_idle,log,cache_path=DB_PATH.parent/"preview-cache.sqlite3",namespace=SERIAL+"|"+PRINTER_IP,read_state=storage_read_state,handlers=dict(context=storage_context,prepare=storage_prepare,start=storage_start,history=storage_history))
+printer_storage=register_storage(app,storage_ftp,storage_blocked,storage_idle,log,cache_path=DB_PATH.parent/"preview-cache.sqlite3",namespace=SERIAL+"|"+PRINTER_IP,read_state=storage_read_state,handlers=dict(context=storage_context,prepare=storage_prepare,start=storage_start,history=storage_history,preflight=readonly_preflight))
 
 
 devices_busy=register_devices(app, PRINTER_IP, ACCESS_CODE, printer_status, set_printer_light, refresh_printer_status,
@@ -1442,6 +1479,8 @@ def ams_review(slot, spool_id):
     spool = next((s for s in fetch_spoolman_spools() if str(s['id'])==str(spool_id)),None) if spool_id else None
     if spool_id and spool is None:
         raise ValueError('Diese Bestandsspule ist nicht mehr verfügbar. Bitte neu auswählen.')
+    if spool and any(key != slot and str(value) == str(spool['id']) for key, value in load_mapping().items()):
+        raise AMSSelectionChanged('Diese Rolle ist bereits einem anderen Schacht zugeordnet. Dort zuerst die Zuordnung lösen.')
     tray = ams_state[int(slot)] if slot != 'external' else {}
     payload,error = None,None
     if slot == 'external':
@@ -1535,7 +1574,7 @@ def ams_mark_job_review(db,slot,spool,expected):
         db.execute('UPDATE jobs SET error=? WHERE id=?',('Rolle während des Drucks gewechselt: Zuordnung und rollenbezogene Teilmengen vor der Buchung prüfen.',jobrow['id']))
 
 
-def ams_assign_one(slot, spool, expected, after_write=False):
+def ams_assign_one(slot, spool, expected, after_write=False, calibration=None):
     with inventory_connection(DB_PATH) as db:
         db.execute('BEGIN IMMEDIATE')
         row=db.execute('SELECT spool_id FROM ams_assignments WHERE printer_id=? AND slot_id=? AND released_at IS NULL',(SERIAL,slot)).fetchone()
@@ -1544,12 +1583,16 @@ def ams_assign_one(slot, spool, expected, after_write=False):
             raise AMSSelectionChanged('Die Schachtzuordnung wurde inzwischen geändert. Bitte den Status prüfen.')
         if spool and not db.execute('SELECT 1 FROM spools WHERE id=? AND archived=0 AND removed_at IS NULL',(spool['id'],)).fetchone():
             raise ValueError('Die Bestandsspule ist inzwischen nicht mehr aktiv.')
+        if spool and db.execute('SELECT 1 FROM ams_assignments WHERE printer_id=? AND spool_id=? AND slot_id<>? AND released_at IS NULL',(SERIAL,spool['id'],slot)).fetchone():
+            raise AMSSelectionChanged('Diese Rolle wurde inzwischen einem anderen Schacht zugeordnet. Status neu prüfen.')
         if actual != (str(spool['id']) if spool else None):
             now=store.now()
             db.execute('UPDATE ams_assignments SET released_at=? WHERE printer_id=? AND slot_id=? AND released_at IS NULL',(now,SERIAL,slot))
             if spool:
                 db.execute('INSERT INTO ams_assignments(printer_id,slot_id,spool_id,assigned_at) VALUES (?,?,?,?)',(SERIAL,slot,spool['id'],now))
         ams_mark_job_review(db,slot,spool,expected)
+        if calibration is not None:
+            remember_choice(db,SERIAL,spool,printer_status,calibration)
         db.commit()
 
 
@@ -1577,6 +1620,36 @@ def ams_calibrations():
         return jsonify(error=str(exc)),409
 
 
+@app.get('/api/ams/profile-choice')
+def ams_profile_choice():
+    if INVENTORY_BACKEND!='internal':
+        return jsonify(error='Interne Bestandsverwaltung erforderlich.'),409
+    try:
+        slot=int(request.args.get('slot',''))
+        if slot not in range(4):raise ValueError('Ungültiger AMS-Schacht.')
+        spool=next((s for s in fetch_spoolman_spools() if str(s['id'])==request.args.get('spool_id')),None)
+        if not spool:raise ValueError('Bestandsspule nicht mehr verfügbar. Bitte neu auswählen.')
+        # A read-only profile query refreshes stale lists; never activate here.
+        if not 0<=time.time()-printer_status.get('calibration_profiles_seen_at',0)<=120 and mqtt_client and mqtt_client.is_connected():
+            try:refresh_calibration_profiles()
+            except AMSSelectionChanged:pass
+        profile,message=recalled_choice(DB_PATH,SERIAL,spool,printer_status)
+        options=[]
+        fresh=0<=time.time()-printer_status.get('calibration_profiles_seen_at',0)<=120
+        for candidate in printer_status.get('calibration_profiles',[]) if fresh else []:
+            try:
+                payload=filament_payload(slot,spool,ams_state,candidate['filament_id'])
+                calibration_choice(candidate['cali_idx'],printer_status,payload)
+                options.append(candidate)
+            except ValueError:pass
+        if profile and profile not in options:
+            profile=None
+            message='Gemerkte Flusskalibrierung passt nicht zum aktuellen Drucker-Materialkontext. Bitte Profile und Materialvorlage prüfen.'
+        return jsonify(selected=str(profile['cali_idx']) if profile else '',profiles=options,message=message)
+    except (ValueError,KeyError):
+        return jsonify(error='Schacht oder Bestandsspule nicht mehr gültig. Bitte neu auswählen.'),400
+
+
 @app.get('/api/ams/selection')
 def ams_selection_preview():
     if INVENTORY_BACKEND!='internal':
@@ -1586,6 +1659,8 @@ def ams_selection_preview():
         if mode not in ('assign','write'):
             raise ValueError('Ungültige Aktion.')
         if mode=='write':
+            if request.args.get('calibration','-1')=='':
+                raise AMSSelectionChanged('Bitte eine Drucksteuerung bewusst auswählen. Standard entfernt die gespeicherte Profilauswahl.')
             refresh_printer_status()
             if request.args.get('calibration','-1')!='-1':refresh_calibration_profiles()
         review=ams_review(slot,spool_id)
@@ -1677,7 +1752,7 @@ def write_ams_filament():
         if not telemetry.wait_for_calibration(int(slot),cal_sequence,command['sequence_id'],command['cali_idx'],calibration['k_value']):
             return jsonify(error='Material/Farbe bestätigt, Drucksteuerung jedoch nicht bestätigt. Bitte am Drucker prüfen. Keine automatische Wiederholung und keine neue Bestandsbindung.'),504
         record_ams_changes()
-        ams_assign_one(slot,review['spool'],review['fingerprint']['previous'],after_write=True)
+        ams_assign_one(slot,review['spool'],review['fingerprint']['previous'],after_write=True,calibration=calibration)
         log(f'AMS Slot {int(slot)+1}: Material/Farbe bestätigt und Bestandsspule zugeordnet.')
         return ams_result('Drucker bestätigt. Material, Farbe, Drucksteuerung und Bestandsspule übernommen.')
     except AMSCommandRejected as exc:
@@ -1763,6 +1838,7 @@ HTML_TEMPLATE = r"""
   <div class="muted">A1 / A1 mini · AMS Lite · Automatische Verbrauchsbuchung</div>
     </div>
     <div>
+      <a class="button secondary" href="/pwa">Mobile Ansicht</a>
       <button class="secondary" onclick="window.location.reload()">Aktualisieren</button>
 
     </div>
@@ -1776,9 +1852,11 @@ HTML_TEMPLATE = r"""
   </div>
 </section>
 
+<section class="card" id="auto-power-off"><h2>Nach diesem Druck ausschalten</h2><p class="muted">Mindestens 2 Minuten nach bestätigtem Druckende und abgeschlossener Verbrauchsbuchung; erneute Leerlaufprüfung direkt vor dem Ausschalten. Bei Abbruch, neuem Druck oder ungeklärter Zuordnung wird nicht automatisch ausgeschaltet.</p><form method="post" action="/settings/auto-power-off"><input type="hidden" name="csrf_token" value="{{csrf_token}}"><input type="hidden" name="job_id" value="{{active_job_id or auto_power.job_id or ''}}"><label style="display:flex;gap:10px;align-items:center"><input style="width:auto" type="checkbox" name="enabled" {% if auto_power.enabled %}checked{% endif %} {% if not active_job_id and not auto_power.enabled %}disabled{% endif %}> Steckdose nach diesem Druck automatisch ausschalten</label><div class="actions"><label>Wartezeit nach abgeschlossener Buchung<select name="delay">{% for seconds,label in [(120,'2 Minuten (mindestens)'),(180,'3 Minuten')] %}<option value="{{seconds}}" {% if auto_power.delay==seconds %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label><button>Automatik speichern</button></div><p id="auto-power-status" class="muted small" role="status">{{auto_power.message}}</p></form></section>
+
 """ + AMS_PANEL + r"""
 
-<section class="card" id="auto-power-off"><h2>Nach diesem Druck ausschalten</h2><p class="muted">Erst nach erfolgreichem Druckende und abgeschlossener Verbrauchsbuchung. Bei Abbruch, neuem Druck oder ungeklärter Zuordnung wird nicht automatisch ausgeschaltet.</p><form method="post" action="/settings/auto-power-off"><input type="hidden" name="csrf_token" value="{{csrf_token}}"><input type="hidden" name="job_id" value="{{active_job_id or auto_power.job_id or ''}}"><label style="display:flex;gap:10px;align-items:center"><input style="width:auto" type="checkbox" name="enabled" {% if auto_power.enabled %}checked{% endif %} {% if not active_job_id and not auto_power.enabled %}disabled{% endif %}> Steckdose nach diesem Druck automatisch ausschalten</label><div class="actions"><label>Wartezeit nach abgeschlossener Buchung<select name="delay">{% for seconds,label in [(60,'1 Minute'),(120,'2 Minuten (empfohlen)'),(180,'3 Minuten')] %}<option value="{{seconds}}" {% if auto_power.delay==seconds %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label><button>Automatik speichern</button></div><p id="auto-power-status" class="muted small" role="status">{{auto_power.message}}</p></form></section>
+
 
 <section class="card">
   <h2>Verbrauch manuell erfassen</h2>
@@ -1955,6 +2033,17 @@ def index():
         dry_run=DRY_RUN,
         auto_match=AUTO_MATCH_FILAMENTS,
     )
+
+from bridge.push_notifications import PushNotifications, register_push
+push_service=PushNotifications(DB_PATH.parent)
+register_push(app,push_service)
+
+from bridge.pwa import register_pwa
+register_pwa(app, lambda: dict(internal=INVENTORY_BACKEND=='internal',
+    active_job_id=store.active_job_id(),
+    printer_connected=bool(mqtt_client and mqtt_client.is_connected()),
+    auto_power_available=INVENTORY_BACKEND=='internal' and not DRY_RUN and bool(os.getenv('TAPO_HOST') or os.getenv('TAPO_HOST_FILE'))), lambda: fetch_spoolman_spools())
+
 
 @app.route("/api/status")
 def status_api():
@@ -2162,6 +2251,13 @@ def main():
             time.sleep(10)
 
     threading.Thread(target=mqtt_runner, daemon=True).start()
+
+    def push_runner():
+        while True:
+            try:push_service.poll()
+            except Exception:logger.warning('Push-Versand nicht verfügbar; Druckersteuerung bleibt unabhängig.')
+            push_service.wakeup.wait(15);push_service.wakeup.clear()
+    threading.Thread(target=push_runner,daemon=True).start()
 
     def auto_power_runner():
         while True:

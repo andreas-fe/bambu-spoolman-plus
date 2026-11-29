@@ -4,7 +4,19 @@ Lokale Docker-Anwendung für Bambu Lab A1/A1 mini und AMS Lite: Filamentbestand 
 
 ![Aktuelle Druckübersicht mit A1-Darstellung – künstliche Beispieldaten](docs/assets/current/printer.png)
 
-**Stand: 17. November 2026.** Alle aktuellen Screenshots wurden aus dieser Oberfläche mit künstlichen Beispieldaten erstellt. Sie enthalten keine echten Bestände oder Zugangsdaten. Die Funktionen und ihre Grenzen beschreibt die [ausführliche Bedienungsanleitung](docs/user-guide.md).
+**Stand: 29. November 2026.** Die Screenshots stammen vom 17. bzw. 29. November und wurden mit künstlichen Beispieldaten erstellt; ihr jeweiliger Umfang steht in den Screenshot-Hinweisen. Sie enthalten keine echten Bestände oder Zugangsdaten. Die Funktionen und ihre Grenzen beschreibt die [ausführliche Bedienungsanleitung](docs/user-guide.md).
+
+## Aktueller Stand
+
+Der aktuelle lokale Funktionsstand wurde auf dem Referenz-NAS bereitgestellt: Desktop und mobile PWA, visuelle Spulensuche, gemerkte Flusskalibrierung, lokale 3MF-Vorprüfung und MQTT-/FTPS-Optimierungen. **300 isolierte Python-Tests** und synthetische Browserprüfungen auf Desktop-/Smartphone-Breite bestanden. Der Hauptcontainer wurde gesund und der Drucker lesend als verbunden/IDLE geprüft. Der jüngste echte Spulenwechsel mit Profil-Erinnerung ist noch kein Hardwaretestnachweis.
+
+[Ausführlicher Funktions-, Test- und Betriebsstand](docs/current-state.md) · [Bedienung des Spulenwechsels](docs/user-guide.md#spulen-im-ams-lite) · [LLM-Wiki](llm-wiki/INDEX.md).
+
+Die frühere ChatGPT-/MCP-Anbindung ist zurückgebaut; Tunnel und Adapter sind beendet. RFID-/QR-Erkennung ist keine Funktion dieser Version.
+
+## 3MF-Druckvorprüfung
+
+Die Dateidetails prüfen den Filamentbedarf einer geslicten 3MF gegen AMS-Zuordnung und bekannten Bestand. [Bedienung und Prüfumfang](docs/preflight.md).
 
 ## Funktionen
 
@@ -12,6 +24,8 @@ Lokale Docker-Anwendung für Bambu Lab A1/A1 mini und AMS Lite: Filamentbestand 
 - **Darstellung:** Helles oder dunkles Design für alle Bereiche, mit gespeicherter Auswahl pro Browser.
 - **Druckübersicht:** Zustand, Fortschritt, Datei, aktiver AMS-Schacht und vom Drucker gemeldete Restzeit; schematische A1-Darstellung.
 - **Grafisches AMS Lite:** Rolle auswählen, Material, Farbe und dynamische Drucksteuerung prüfen und bestätigen; gerichteter Abgleich zwischen Drucker und Bestand, Bestandsbindung erst nach vollständiger Druckerrückmeldung. Änderungen an eindeutig inaktiven Schächten sind auch während eines Drucks möglich; aktive und angeforderte Schächte bleiben geschützt.
+- **Visuelle Spulensuche:** Echte Farbchips, Material/Farbname, Hersteller und gerundetes Restgewicht; Suche nach Name, Material, Hersteller oder Spulen-ID. Zuletzt verwendete Rollen zuerst, belegte Rollen gekennzeichnet und gegen versehentliche Doppelbindung geschützt.
+- **Gemerkte Flusskalibrierung:** Einmal manuell wählen und erfolgreich übertragen; danach für dasselbe Filamentprodukt, denselben Drucker und dieselbe Düse vorauswählen und beim bestätigten Wechsel aktivieren. Manuelle Änderung bleibt möglich. Kein vollständiges Slicerprofil.
 - **Integriertes Inventar:** Hersteller, Produkte, physische Rollen und Lagerorte; Suchfilter, sortierbare Tabellen, getrennte Leergewichte und freie Zusatzangaben. Hersteller direkt im Produktdialog anlegen.
 - **Wiegekorrektur:** Gesamtgewicht eingeben; die App zieht das bekannte Leerspulengewicht ab und setzt den Restbestand. Auch unbekannte Bestände können so erfasst werden.
 - **Katalogvorlagen:** Optionale SpoolmanDB-Suche für neue Produkte. Vorlagen prüfen und übernehmen; keine automatische Änderung bestehender Produkte oder Slicer-Profile.
@@ -20,7 +34,7 @@ Lokale Docker-Anwendung für Bambu Lab A1/A1 mini und AMS Lite: Filamentbestand 
 - **Druckerspeicher:** Eigener Reiter mit Listen-/Kachelansicht, Alters-/Größenfiltern, Modellminiaturen, Dateidetails mit Druckplatten und Historie, geprüftem 3MF-Druckstart und bestätigter Mehrfachlöschung samt Platzberechnung und Umbenennen mit Historienverknüpfung. Laufende/offene Druckaufträge bleiben geschützt; keine automatische Bereinigung.
 - **Kamera und Licht:** Livebild bei Bedarf, Lichtschalter oberhalb der Bildfläche und neue Gerätezustandsbestätigung vor Erfolgsmeldung.
 - **Tapo P110:** Ein-/Ausschalten, Live-Leistung, Tages-/Monatsenergie und Laufzeit. Ausschalten verlangt bestätigten frischen Druckerleerlauf; eingeschaltetes Licht blockiert nicht.
-- **Auftragsbezogene Abschaltung:** Optional nach erfolgreichem Ende, abgeschlossener Buchung und 1–3 Minuten Wartezeit; standardmäßig aus. Keine temperaturgeführte Abkühlprüfung.
+- **Auftragsbezogene Abschaltung:** Optional nach erfolgreichem Ende, abgeschlossener Buchung und 2–3 Minuten Wartezeit; standardmäßig aus. Keine temperaturgeführte Abkühlprüfung.
 - **Zwei Bestandssysteme:** Bestehendes Spoolman oder nach kontrollierter Migration internes SQLite-Inventar. Genau ein schreibendes Bestandssystem; kein stiller Backendwechsel.
 
 ## Voraussetzungen
@@ -39,7 +53,7 @@ Weitere Voraussetzungen:
 
 ### AMS Lite
 
-![Rollenwahl und Vergleich zwischen Drucker und Bestand](docs/assets/current/ams-lite.png)
+![Durchsuchbare Spulenauswahl mit Farbchips und getrennten Drucker-/Bestandswerten – synthetische Daten](docs/assets/current/spool-picker-desktop.png)
 
 [Normaler Rollenwechsel, Fallback und Schutz während des Drucks](docs/user-guide.md#spulen-im-ams-lite).
 
@@ -89,7 +103,7 @@ Nach FINISH werden die Grammwerte der ausgewählten Platte gebucht. Bei Abbruch 
 
 ## Validierung und bekannte Grenzen
 
-Stand 17. November 2026: **270 Tests lokal und im NAS-Container bestanden**. Die Tests verwenden temporäre Daten und simulierte Geräte. Browserprüfungen decken Rollenwahl, Vorschau, Einzelschachtaktionen, aktive Schachtsperre und mobile Darstellung ab.
+Stand 29. November 2026: **300 Tests lokal bestanden**. Die aktuelle vollständige Suite wurde in dieser Runde nicht im NAS-Container ausgeführt; dort wurden isolierter Testrestore, Kandidaten- und produktive HTTP-/Datenprüfungen durchgeführt. Historischer Stand vom 17. November: 270 Tests lokal und im NAS-Container berichtet. Die Tests verwenden temporäre Daten und simulierte Geräte. Browserprüfungen decken Rollenwahl, Vorschau, Einzelschachtaktionen, aktive Schachtsperre und mobile Darstellung ab.
 
 Am Referenzsystem wurden Licht, manuelles Schalten und ein tatsächlicher AMS-Farbwechsel im Leerlauf geprüft; ursprüngliche Farbe und Bestandsbindung wurden danach wiederhergestellt. Ein echter Farbwechsel während eines laufenden Drucks nach Modusumstellung sowie ein vollständiger automatischer Abschaltzyklus der neuen Funktion sind noch nicht hardwarebestätigt. Das ist kein Freigabenachweis für andere Modelle oder Firmwarestände.
 
@@ -107,3 +121,5 @@ Private `.env`, SSH-Schlüssel, Passwörter, Druckerzugänge, Datenbanken, Logs 
 Druckkosten: Kaufpreis je Rolle und Strompreis in den Einstellungen; eingefrorene Preise je Buchung, browserunabhängige Tapo-Leistungsmessung je Auftrag und eine Kostenübersicht mit sichtbarer Messabdeckung. Details und Grenzen stehen in der [Bedienungsanleitung](docs/user-guide.md#druckkosten-rollenpreis-und-stromtarif).
 
 3D-Druckwegvorschau: Unter „Vorschau öffnen“ und „Details & Drucken“ lassen sich Modelle drehen und zoomen, schichtweise betrachten sowie von oben/vorne oder im Vollbild anzeigen. Kreisbögen werden aufgelöst, markierte Start-/Reinigungsbahnen ausgeblendet und Bahnen räumlich beleuchtet dargestellt. Vollständig lokal, abbrechbar und mit begrenztem Cache; siehe [Bedienungsanleitung](docs/user-guide.md#3d-druckwegvorschau).
+
+Mobile PWA: Auf demselben internen Server unter `/pwa/` mit Start, Drucker, Filament, Kamera und Mehr. Gemeinsame Datenbasis, sichere auftragsbezogene Abschaltung frühestens nach zwei Minuten und keine Offline-Steuerbefehle. Installation abhängig vom sicheren Browserkontext; keine neue Fernzugriffsfreigabe. [Bedienung und Prüfgrenzen](docs/pwa.md).

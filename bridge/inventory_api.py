@@ -32,7 +32,7 @@ def spoolman_view(path):
             color = json.loads(r['color_json'] or 'null') or '888888'
             if not isinstance(color, str):
                 color = '888888'
-            result.append(dict(id=r['id'], remaining_weight=r['current_weight_g'], archived=False,
+            result.append(dict(id=r['id'], display_color=json.loads(r['color_json'] or 'null'), remaining_weight=r['current_weight_g'], archived=False,
                                filament=dict(id=r['filament_id'], name=r['name'] or '', material=r['material'] or '', color_hex=color, vendor=dict(name=r['vendor_name'] or '')),
                                clean_color='#'+color.removeprefix('#')[:6], material=r['material'] or '-'))
         return result
@@ -181,6 +181,11 @@ def register_inventory(app, path, internal, catalog=None):
         if not internal:
             return Response('Interner Bestand nicht aktiv.', 409)
         try:
+            if request.form.get('direction') == 'set_remaining':
+                spool_id = int(request.form['spool_id'])
+                InventoryService(path).set_remaining_stock(operation_key='manual:'+request.form['operation_key'],
+                    spool_id=spool_id, remaining_grams=float(request.form['remaining_grams']), note='Restgewicht mobil erfasst')
+                return jsonify(message='Restgewicht gespeichert.')
             if request.form.get('direction') == 'weigh':
                 spool_id = int(request.form['spool_id'])
                 tare = request.form.get('tare_grams', '').strip()

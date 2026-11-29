@@ -1,0 +1,12 @@
+# Optional override: docker compose -f docker-compose.yml -f docker-compose.proxy.example.yml up -d
+# Set NGINX_PROXY_NETWORK to the proxy's existing external Docker network.
+services:
+  bambu-bridge:
+    networks:
+      - default
+      - spoolman
+      - nginx_proxy
+networks:
+  nginx_proxy:
+    external: true
+    name: ${NGINX_PROXY_NETWORK:?Set NGINX_PROXY_NETWORK to the existing proxy network}

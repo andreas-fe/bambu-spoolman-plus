@@ -1,5 +1,48 @@
 # Änderungen
 
+## 2026-11-29 · Vollständiger Produktivstand und Dokumentation veröffentlicht
+
+Öffentliche Dokumentation zu Desktop/PWA, visueller Spulensuche und gemerkter Flusskalibrierung aktualisiert. Neue ausführliche Funktions-/Betriebsübersicht, aktualisierte Bedienung/Architektur/Prüfgrenzen und synthetische Screenshots. Vollständiger bereits produktiver Quellstand inklusive bisher noch fehlender Module und Tests; 300 lokale Tests bestanden. Private Daten und Konfigurationen nicht veröffentlicht. [Aktueller Stand](docs/current-state.md).
+
+## 2026-11-29 · Filamentbezogene Flussprofil-Erinnerung
+
+Einmal erfolgreich übertragene Flusskalibrierung pro Filamentprodukt, Drucker und Düse merken und in Desktop/PWA vorauswählen; manuelle Auswahl bleibt erhalten. Erst bestätigter Transfer lernt, Standard löscht die Erinnerung. Fehlende/geänderte Profile und Produktänderungen verlangen erneute Wahl. Bestehende Sicherheits-/Rückleseprüfungen bleiben erhalten; keine Slicerprofilsynchronisierung. 300 Python-Tests und synthetische Desktop-/Mobile-Browserprüfung inklusive Vorauswahl und manueller Übersteuerung bestanden.
+
+Produktiv bereitgestellt: `bambu-spoolman-plus:profile-memory-20261129` gesund, Drucker verbunden/IDLE, vollständiger Quellstand und unveränderte Daten bestätigt. Sicherungen/Testrestore geprüft, keine Geräteaktion ausgelöst. [Details](llm-wiki/operations.md#bereitstellung-der-flussprofil-erinnerung).
+
+## 2026-11-29 · Spulenwechsel-UX auf NAS bereitgestellt
+
+`bambu-spoolman-plus:spool-ux-20261129` läuft gesund; vollständiger Quellstand per SHA-256 bestätigt. Daten/Altimage/Konfiguration doppelt gesichert, finale Sicherung und isolierter Testrestore geprüft. Bestehender Datenmount, drei Netze, interner Inventarmodus und Echtbetrieb erhalten; native Bestands-/Zuordnungs-/Kosten-/Journaldaten unverändert. Desktop/PWA und neue Auswahl-Assets geprüft, Drucker nach Neustart verbunden und `IDLE`. Tunnel und MCP-Adapter weiterhin beendet. Keine Geräteaktion oder neuer Port; tatsächliche AMS-Übertragung und echte mobile Tastatur bleiben ungeprüft. [Betriebsdetails](llm-wiki/operations.md#bereitstellung-der-spulenwechsel-ux).
+
+## 2026-11-29 · Spulenwechsel lokal verbessert
+
+- Gemeinsame durchsuchbare Spulenauswahl für Desktop und PWA: echte Farbchips, Material/Name, Hersteller, gerundetes Restgewicht, unbekannte Farben/Gewichte und Transparenzmarker. Letzte erfolgreich zugeordnete Rollen werden ausschließlich im jeweiligen Browser bevorzugt; keine Favoritenverwaltung oder zusätzliche Bestandsfelder.
+- Druckerwerte und aktuelle physische Bestandsbindung getrennt. Andere Schachtbelegungen sichtbar und gesperrt; Backend prüft Belegung vor Freigabe und erneut in der Zuordnungstransaktion. Bestehende Mehrfachbindungen werden nicht automatisch verändert.
+- Keine automatische Standard-Profilwahl bei Rollenwechsel. Vorhandenes gemeldetes Profil wird auf Desktop nur bei unveränderter gebundener Rolle und passendem Kontext vorausgewählt. Neue Rollen benötigen bewusste Flussprofilwahl; Standard entfernt die Profilauswahl, ohne erfundene K-Werte. Materialvorlage, AMS-Metadaten und Flusskalibrierung bleiben getrennt; keine Slicerprofilsynchronisation.
+- Lokal: 297 Python-Tests bestanden; Chromium-Browserprüfung mit synthetischem Bestand auf 1440×1000 und 390×844 bestanden (Suche, Tastatur, Escape, Farbvarianten, Doppelbindung und horizontales Layout). Keine Hardwareaktion und kein Deployment. Reale Bildschirmtastatur, Screenreader und Druckerübertragung sind nicht hier hardwaregetestet.
+
+## 2026-11-28 · ChatGPT-Anbindung zurückgebaut
+
+Rückbau am 28. November 2026 auf NAS produktiv abgeschlossen: `bambu-spoolman-plus:local-only-20261128` läuft gesund. Vollständiger lokaler Bridge-Quellstand per SHA-256 bestätigt; bestehende Compose-Netze, Datenmount, interner Inventarmodus und Echtbetrieb erhalten. Tunnel-Client und MCP-Adapter beendet, aktive Bridge-Konfiguration ohne beide MCP-Variablen. 295 lokale Tests erneut bestanden; doppelte geprüfte Sicherung einschließlich bisherigem Hauptimage, finale konsistente SQLite-Kopie und isolierter verlustfreier Testrestore erfolgreich. Desktop, PWA, Inventar, lokale Vorprüfung und Wegfall der Assistenzrouten geprüft; Bestände, AMS-Bindungen, Journal, Kosten und Einstellungen unverändert. Drucker weiterhin offline, reale MQTT-/FTPS-Erreichbarkeit deshalb unverifiziert; Optimierungen und lokale Tapo-Steuerung im vollständigen Quellstand erhalten. Keine Druck-, AMS-, Steckdosen- oder Lichtaktion. Kein Rollback erforderlich. [Betriebsdetails](llm-wiki/operations.md#rückbau-der-chatgpt-anbindung).
+
+## 2026-11-25 — Direktes Einschalten über ChatGPT repariert
+
+- Nach ausdrücklicher Betreiberfreigabe kann `MCP_ALLOW_POWER_ON=true` direktes Einschalten über MCP erlauben. Standardmäßig deaktiviert; Ausschalten behält Web-Freigabe und alle Leerlaufprüfungen.
+- Einschalten wird erst nach bestätigtem Steckdosenzustand als erfolgreich gemeldet. Bereinigte, konkrete MCP-Fehler statt allgemeinem Verbindungsfehler; 40 Sekunden Zeitbudget für Schaltanfragen, kein automatisches Wiederholen unklarer Aktionen.
+- 313 lokale Tests erfolgreich; NAS-Deployment mit geprüften doppelten Sicherungen und verlustfreiem Testrestore. Ein autorisierter echter MCP-Einschaltaufruf und anschließende unabhängige Statusabfrage bestätigten eingeschaltete Steckdose. [Betriebsdetails](llm-wiki/operations.md#reparatur-direktes-chatgpt-einschalten).
+
+## 2026-11-25 — MCP-/PWA-Stand auf NAS bereitgestellt
+
+- Deployment auf Nutzerauftrag, mit geprüften Sicherungen und isoliertem verlustfreiem Testrestore. 301 lokale Tests, produktive HTTP-/MCP-Prüfung und unveränderte native Daten bestätigt.
+- KI-Schalten mangels Web-Anmeldung weiterhin gesperrt; vorhandener HTTPS-Zugang nicht erreichbar. Keine Hardwareaktion ausgeführt. Details in [DEPLOYMENT](DEPLOYMENT.md).
+
+## 2026-11-25 — Entwicklungszweig: MCP, 3MF-/Bestandsprüfung und freigegebene Tapo-Aktionen
+
+- Optionaler lokaler MCP-stdio-Prozess; separate Token-Authentifizierung und kuratierte, lesende Drucker-/AMS-/Inventar-/Kosten-/Journal- und Dateifunktionen. Keine Gerätegeheimnisse in den Antworten.
+- Reine Simulation der geslicten 3MF-Platte gegen Druckermodelldaten, Düse, tatsächliche AMS-Bindungen und bekannte Restgewichte; exakte Material-/Farberkennung, Summierung je Rolle, Hinweise auf Lagerrollen und klare Unsicherheitskennzeichnung. Im Dateidialog aufrufbar, unabhängig von der Druckstartfreigabe.
+- KI-gesteuerte Tapo-Ein-/Ausschaltung nur als kurzlebige Anfrage. Einmalige Freigabe in der bisherigen Weboberfläche, zweiter Bestätigungsdialog, tatsächliches Ausschalten nur mit bestehender frischer Leerlaufprüfung. Kein wiederholtes Schalten bei unklarer Rückmeldung.
+- Zusätzliche Tests der Vorprüfung und menschlichen Freigabe. **Keine Freigabe zur produktiven Schaltung oder Deployment durch dieses Commit.**
+
 ## 2026-11-18 — Korrekte Plattenbilder und dunkle Formdetails
 
 - Vorschaubilder werden zur tatsächlich enthaltenen G-Code-Modellplatte gewählt; Projektübersichten und ungeslicte andere Platten ersetzen kein passendes Plattenbild mehr. Größere Plattenbilder bevorzugt, Standardeintrag in neu geprüften Metadaten und 3D-Auswahl zur Archiv-Reihenfolge passend.
@@ -266,3 +309,35 @@
 - Container-Healthcheck, wiederholbares SSH-Deployment mit Datensicherung, Pfadmigration und Rückfall auf den vorherigen Stack ergänzt.
 - Hardcodierte Drucker-Zugangsdaten aus dem aktuellen Code entfernt. Historische Git-Commits wurden nicht umgeschrieben.
 - Regressionstests für Buchungen, Mehrmaterial, Neustart, Dry-Run, API-Ausfälle und Webformulare ergänzt.
+
+## 18. November 2026 · Mobile PWA V1
+
+- Eigene mobile Oberfläche unter `/pwa` mit fünf Bereichen und bestehenden Backend-Funktionen, ohne weitere Netzwerkfreigabe.
+- Restgewicht direkt und idempotent korrigieren, Leerspulengewicht erhalten; AMS-Bestandsbindung mit signierter Prüfung.
+- Kamera, bestätigte Lichtmeldung, Verbindungsanzeige, Historie/Kosten und Diagnose; keine Offlinebefehle.
+- Abschaltautomatik mindestens zwei Minuten, auch für alte Ein-Minuten-Konfigurationen; Desktop-Automatik beim Drucker und Link zur mobilen Ansicht.
+- Details und Prüfgrenzen: [Mobile Ansicht V1](docs/pwa.md).
+
+### PWA · AMS-Erweiterung
+
+- Originale interaktive AMS-Lite-Grafik und AMS-App-Symbol, RGB-Farbpunkte in AMS/Filament.
+- Mobile Material-/Farbübertragung mit Vorschau, Profilwahl und bestehenden Hardwarebestätigungen; reine Bestandsbindung getrennt.
+- Installationsbereiche vereinheitlicht, versionierte App-Symbole und Apple-Touch-Icon ergänzt; HTTPS weiterhin ausstehend.
+
+### Mobile Druckerspeicheransicht
+
+- Druckerspeicher unter Mehr und Drucker, mit Dateikarten, unabhängiger Ansichtspräferenz und einklappbaren Zusatzoptionen.
+- Gemeinsame getestete Bild-/3D-Vorschau und Speicheraktionen in mobiler Seitenhülle; Touchflächen und Dialoge angepasst.
+- Optionales Compose-Beispiel für ein gemeinsames Reverse-Proxy-Netz.
+
+### PWA · 3D-Bedienung, Design und Druckende-Push
+
+- Mobiles Grafikprofil und stabile Zeichenfläche; reduzierte Interaktionsauflösung, Uniform-Cache, ruhigere Drehung sowie Zwei-Finger-Zoom/Verschieben. Zoom/Reset auch im einfachen Vorschaudialog.
+- Explizite Hell-/Dunkel-Auswahl in den Einstellungen, weiterhin lokal gespeichert und mit dem mobilen Druckerspeicher geteilt.
+- Standardmäßig ausgeschaltete Web-Push-Abos pro Gerät für tatsächliche zukünftige Druckabschlüsse, mit Browserfreigabe, Abmelden, lokaler Testmeldung, verschlüsseltem Versand und Doppelmeldungs-/Abbruchschutz. Keine Dateinamen im Push-Inhalt.
+
+### PWA · gezielte Großmodellkorrektur
+
+- Vollständige schnelle Linienansicht während Gesten für Modelle über 300.000 Segmenten; danach wieder vollständige Oberflächen. Keine Druckbahnen entfernt.
+- Stabile Grafikpuffergröße bei großen Modellen, Schichtbegrenzung im Vertex-Shader und höhere nutzbare Tiefenauflösung gegen Darstellungsflackern.
+- Schichtliste ohne temporäres Array mit einem Eintrag je Druckbahn aufgebaut.

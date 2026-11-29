@@ -1,0 +1,33 @@
+# Entscheidungen
+
+[INDEX](INDEX.md) · [Projektstand](PROJECT_STATE.md) · [Architektur](ARCHITECTURE.md)
+
+Datum dieser Erfassung: 2026-11-18; ursprüngliche Beschlussdaten außerhalb des referenzierten Chats sind nicht verifiziert.
+
+| ID | Entscheidung / Herkunft | Codeabgleich und Konsequenz |
+|---|---|---|
+| D01 | Desktop und PWA parallel (Projektchat/Auftrag) | [Bridge](../bridge/bridge.py), [PWA](../bridge/pwa.py): gemeinsame Anwendung; Desktop nicht ersetzen |
+| D02 | Mobiler Einstieg `/p` (Auftrag) | Abweichung: implementiert `/pwa/`; kein Alias ergänzt, offen in [Projektstand](PROJECT_STATE.md) |
+| D03 | Untere Navigation, Dashboard mit Drucker/AMS/Steckdose (Auftrag) | [PWA-HTML](../bridge/pwa/index.html), [app.js](../bridge/pwa/app.js): Start, Drucker, Filament, Kamera, Mehr |
+| D04 | Mobile Filamente, Kamera mit Licht/Vollbild, TAPO, Historie/Diagnose (Auftrag) | [PWA](modules/pwa.md), [Kamera](modules/camera.md), [Tapo](modules/tapo.md), [Kosten/Journal](modules/costs-journal.md): vorhandene Abläufe erhalten |
+| D05 | Bestandsbindung und Druckerwerte getrennt bestätigen (implementierte Regel) | [AMS](modules/ams.md): keine stille Material-/Profiländerung durch reine Zuordnung |
+| D06 | Keine Offline-Befehlswarteschlange (implementierte Regel) | [Service Worker](../bridge/pwa/sw.js): network-only; unklare Geräteaktionen nicht automatisch wiederholen |
+| D07 | Kompaktes Markdown-Wiki als Stufe 1 (Projektchat/Auftrag) | AGENTS + gezielte Modulseiten; kein Suchdienst, keine Vektordatenbank und kein automatischer Synchronisationsjob |
+
+Änderungen an Entscheidungen mit Anlass, Quelle, Auswirkung und Status hier ergänzen. Nutzerwünsche und tatsächlich implementierten Stand getrennt benennen.
+
+## 2026-11-25 · D08: Direktes MCP-Einschalten
+
+Ausdrücklicher Nutzerwunsch im Reparaturauftrag: „es darf alleine einschalten, ohne Freigabe“. Umsetzung: ausschließlich Einschalten über vorhandenen Loopback-/Token-geschützten MCP-Weg mit separatem, standardmäßig deaktiviertem `MCP_ALLOW_POWER_ON`. Ausschalten behält Web-Anmeldung, einmalige Freigabe, frischen Leerlauf und Tapo-Unterprozessprüfung. Kein direktes Druckstart-/AMS-Recht abgeleitet. Historischer Stand, abgelöst durch D09.
+
+## 2026-11-28 · D09: ChatGPT-Anbindung zurückgebaut
+
+Der Nutzer bat wegen des geringen Zusatznutzens um den Rückbau der Schnittstelle. Desktop und PWA behalten die Druckvorprüfung, lokale Gerätefunktionen und die Verbesserungen der Druckerkommunikation. Dieser Beschluss löst D08 ab.
+
+## 2026-11-29 · D10: Gemeinsame Spulensuche ohne Hardwareergänzung
+
+Nutzerauftrag Spulenwechsel-UX: kleine Vanilla-JS-Combobox für beide Oberflächen, keine zusätzliche Bibliothek angesichts des bestehenden servergerenderten/Vanilla-Aufbaus. Native Selects als Formularzustand erhalten; vorhandene Übertragungs-/Bestätigungspfade bleiben maßgeblich. Zuletzt verwendete Rollen lokal im Browser statt neuer Datenbankverwaltung. Andere Belegungen ausdrücklich lösen statt Rollen still umzuhängen. Kein voreingestelltes Standard-Flussprofil für eine neue Rolle. Lokal implementiert und getestet, noch nicht produktiv bereitgestellt.
+
+## 2026-11-29 · D11: Bestätigte Profilwahl pro Produkt wiederverwenden
+
+Nutzerwunsch: etwa PETG Metal Gold nach einmaliger manueller Auswahl mit passender Flusskalibrierung wieder laden. Umsetzung speichert pro Filamentprodukt/Drucker/Düse erst nach bestätigtem Transfer und atomarer Bestandsbindung. Neue Farben werden nicht allein anhand gleichen Herstellers zugeordnet. Bestehende `settings` statt neuer Datenbanktabelle, Export/Restore bleiben nutzbar. Expliziter Standard löscht Erinnerung; manuelle Wahl hat Vorrang. Automatische Vorauswahl ersetzt keine Transferbestätigung und keine Slicerprofile.

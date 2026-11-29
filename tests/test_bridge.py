@@ -1115,15 +1115,15 @@ def reviewed_payload(c,sid,csrf,slot='0',mode='assign'):
 
 def test_slot_assignment_only_updates_reviewed_slot_and_never_mqtt(bridge,monkeypatch):
     b=bridge;sid,c,csrf,mqtt=ams_test_context(b,monkeypatch)
-    b.save_mapping({'1':str(sid)})
+    b.save_mapping({})
     payload=reviewed_payload(c,sid,csrf)
     assert c.post('/devices/ams/assign',data=payload).status_code==200
-    assert b.load_mapping()['0']==str(sid) and b.load_mapping()['1']==str(sid)
+    assert b.load_mapping()['0']==str(sid) and b.load_mapping()['1'] is None
     assert not mqtt.publish.called
     assert c.post('/devices/ams/assign',data=payload).status_code==409
     payload=reviewed_payload(c,None,csrf)
     assert c.post('/devices/ams/assign',data=payload).status_code==200
-    assert b.load_mapping()['0'] is None and b.load_mapping()['1']==str(sid)
+    assert b.load_mapping()['0'] is None and b.load_mapping()['1'] is None
 
 
 def test_changed_review_or_spool_and_explicit_mismatch_are_blocked(bridge,monkeypatch):
@@ -1580,3 +1580,127 @@ def test_cost_snapshots_roundtrip_and_version_four_remains_importable(bridge,tmp
     with connection(target) as db:
         assert not db.execute('SELECT 1 FROM job_costs').fetchone()
         assert db.execute('SELECT purchase_price_minor FROM consumption_entries').fetchone()[0] is None
+
+
+def test_mobile_routes_share_session_and_reject_unprotected_commands(bridge):
+    client=bridge.app.test_client()
+    response=client.get('/pwa')
+    assert response.status_code==200 and b'Mobile Hauptnavigation' in response.data
+    assert b'__CSRF__' not in response.data
+    assert client.get('/pwa/api/context').json['spools'][0]['id']==10
+    for path in ('app.js','style.css','manifest.webmanifest','sw.js','icon.svg'):
+        assert client.get('/pwa/'+path).status_code==200
+    assert client.post('/devices/light',data={'action':'on'}).status_code==403
+    assert client.get('/pwa/unknown').status_code==404
+
+
+def test_auto_power_rejects_one_minute_and_extends_legacy_countdown(bridge):
+    auto,job,now,calls,safe=auto_power_test_context(bridge)
+    with pytest.raises(ValueError):auto.configure(True,job,60)
+    complete_auto_job(bridge,job)
+    auto.poll()
+    auto._update(auto.status(),delay=60,due_at=1060)
+    now[0]=1061
+    auto.poll()
+    assert not calls and auto.status()['due_at']==1181
+    now[0]=1181
+    auto.poll()
+    assert calls==[job]
+
+
+def test_light_telemetry_exposes_confirmed_state(bridge):
+    bridge.telemetry.update({'lights_report':[{'node':'chamber_light','mode':'on'}]},lambda x:x)
+    assert bridge.printer_status['light_mode']=='on'
+    assert bridge.printer_status['light_seen_at']>0
+
+
+def test_pwa_ams_visual_write_controls_and_install_scope(bridge):
+    client=bridge.app.test_client()
+    html=client.get('/pwa/').text
+    assert '__AMS__' not in html and 'data-visual-slot="0"' in html
+    assert 'id="write-review"' in html and 'apple-touch-icon' in html
+    js=client.get('/pwa/app.js').text
+    assert '/devices/ams/filament' in js and 'review_token:token' in js
+    manifest=client.get('/pwa/manifest.webmanifest').json
+    assert manifest['start_url']==manifest['scope']=='/pwa/'
+    for icon in manifest['icons']:
+        response=client.get(icon['src'])
+        assert response.status_code==200 and response.data.startswith(b'\x89PNG')
+
+
+def test_pwa_storage_reuses_preview_and_model_workflows(bridge):
+    client=bridge.app.test_client()
+    response=client.get('/pwa/storage')
+    assert response.status_code==200
+    html=response.text
+    assert 'Mobile Hauptnavigation' in html and 'Weitere Filter & Auswahl' in html
+    assert 'pwa-storage-view' in html and "||'cards'" in html
+    assert 'Interaktive 3D-Modellvorschau' in html
+    assert '/storage/model' in html and '/storage/details/cancel' in html
+    assert 'start-bed-clear' in html and 'delete-ack' in html
+    assert 'Druckerspeicher öffnen' in client.get('/pwa/').text
+
+
+def test_push_settings_require_csrf_and_are_per_device(bridge,monkeypatch):
+    from test_push_notifications import subscription
+    monkeypatch.setenv('WEB_PUSH_SUBJECT','https://example.test/')
+    client=bridge.app.test_client();client.get('/pwa/')
+    assert client.post('/pwa/notifications/subscribe',data={'subscription':json.dumps(subscription())}).status_code==403
+    config=client.get('/pwa/api/notifications').json
+    assert config['configured'] and config['public_key']
+    with client.session_transaction() as session:csrf=session['csrf_token']
+    sub=client.post('/pwa/notifications/subscribe',data=dict(csrf_token=csrf,subscription=json.dumps(subscription())))
+    assert sub.status_code==200
+    assert client.get('/pwa/api/notifications?id='+sub.json['id']).json['subscription']['enabled']==1
+    assert client.post('/pwa/notifications/disable',data=dict(csrf_token=csrf,id=sub.json['id'])).status_code==200
+    assert client.get('/pwa/api/notifications?id='+sub.json['id']).json['subscription']['enabled']==0
+
+
+def test_spool_assignment_rejects_duplicate_and_race_without_commands(bridge,monkeypatch):
+    b=bridge;sid,c,csrf,mqtt=ams_test_context(b,monkeypatch)
+    b.save_mapping({})
+    payload=reviewed_payload(c,sid,csrf)
+    b.save_mapping({'1':str(sid)})
+    for mode in ('assign','write'):
+        r=c.get('/api/ams/selection',query_string=dict(slot='0',spool_id=sid,mode=mode))
+        assert r.status_code==409 and 'anderen Schacht' in r.json['error']
+    assert c.post('/devices/ams/assign',data=payload).status_code==409
+    with pytest.raises(b.AMSSelectionChanged):b.ams_assign_one('0',{'id':sid},None)
+    assert b.load_mapping()['1']==str(sid) and b.load_mapping()['0'] is None
+    assert not mqtt.publish.called
+
+
+def test_calibrated_slot_requires_explicit_profile_choice_in_ui(bridge,monkeypatch):
+    b=bridge;sid,c,csrf,mqtt=ams_test_context(b,monkeypatch)
+    b.ams_state[0].update(cali_idx=7,k=.029)
+    response=c.get('/api/ams/selection',query_string=dict(slot='0',spool_id=sid,mode='write',calibration=''))
+    assert response.status_code==409 and 'Drucksteuerung' in response.json['error']
+    assert not mqtt.publish.called
+
+
+def test_confirmed_profile_is_recalled_and_failure_does_not_teach(bridge,monkeypatch):
+    import time
+    from bridge.calibration_memory import recalled_choice
+    b=bridge;sid,c,csrf,mqtt=ams_test_context(b,monkeypatch)
+    monkeypatch.setattr(b,'refresh_calibration_profiles',lambda:None)
+    b.printer_status.update(calibration_profiles_seen_at=time.time(),calibration_profiles=[dict(cali_idx=7,k_value=.025,name='Testprofil',filament_id='profile',nozzle_diameter='0.4')])
+    def payload(calibration):
+        r=c.get('/api/ams/selection',query_string=dict(slot='0',spool_id=sid,mode='write',calibration=calibration))
+        assert r.status_code==200,r.json
+        return dict(slot='0',spool_id=sid,confirm='write',calibration=calibration,csrf_token=csrf,review_token=r.json['token'])
+    spool=b.fetch_spoolman_spools()[0]
+    b.telemetry.wait_for_calibration.return_value=False
+    assert c.post('/devices/ams/filament',data=payload('7')).status_code==504
+    assert recalled_choice(b.DB_PATH,b.SERIAL,spool,b.printer_status)[0] is None
+    b.telemetry.wait_for_calibration.return_value=True
+    assert c.post('/devices/ams/filament',data=payload('7')).status_code==200
+    calls=mqtt.publish.call_count
+    suggestion=c.get('/api/ams/profile-choice',query_string=dict(slot='0',spool_id=sid))
+    assert suggestion.status_code==200 and suggestion.json['selected']=='7'
+    assert mqtt.publish.call_count==calls  # cached read has no writes or queries
+    b.printer_status['calibration_profiles'][0]['k_value']=.03
+    assert c.get('/api/ams/profile-choice',query_string=dict(slot='0',spool_id=sid)).json['selected']==''
+    assert c.post('/devices/ams/filament',data=payload('7')).status_code==200
+    assert c.get('/api/ams/profile-choice',query_string=dict(slot='0',spool_id=sid)).json['selected']=='7'
+    assert c.post('/devices/ams/filament',data=payload('-1')).status_code==200
+    assert c.get('/api/ams/profile-choice',query_string=dict(slot='0',spool_id=sid)).json['selected']==''

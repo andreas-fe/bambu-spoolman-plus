@@ -59,6 +59,7 @@ class PrinterTelemetry:
             if isinstance(light, dict) and light.get('node') == 'chamber_light' and light.get('mode') in ('on', 'off'):
                 with self._state_changed:
                     self._light_mode = light['mode']
+                    self.status.update(light_mode=light['mode'],light_seen_at=time.time())
                     self._light_sequence += 1
                     self._state_changed.notify_all()
         ams = payload.get('ams')

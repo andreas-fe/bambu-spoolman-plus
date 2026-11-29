@@ -214,6 +214,13 @@ class InventoryService:
 
     def weigh_stock(self, *, operation_key, spool_id, gross_grams, tare_grams=None, note=''):
         """Set an absolute measured balance, including previously unknown stock."""
+        return self._set_measured_stock(operation_key, spool_id, gross_grams, tare_grams, note, False)
+
+    def set_remaining_stock(self, *, operation_key, spool_id, remaining_grams, note=''):
+        """Set filament-only balance, preserving the known empty-spool weight."""
+        return self._set_measured_stock(operation_key, spool_id, remaining_grams, 0, note, True)
+
+    def _set_measured_stock(self, operation_key, spool_id, gross_grams, tare_grams, note, net):
         gross = float(gross_grams)
         with connection(self.path) as db:
             db.execute('BEGIN IMMEDIATE')
@@ -229,7 +236,7 @@ class InventoryService:
             if not operation_key or not all(math.isfinite(v) and v >= 0 for v in (gross, tare)) or gross < tare:
                 raise InventoryError('Gesamtgewicht muss mindestens dem Leerspulengewicht entsprechen; beide Gewichte müssen endlich und nicht negativ sein.')
             after = round(gross - tare, 2)
-            payload = 'Wiegekorrektur: ' + json.dumps(dict(gross_g=gross, tare_g=tare, note=note), sort_keys=True, ensure_ascii=False)
+            payload = ('Restgewichtskorrektur: ' if net else 'Wiegekorrektur: ') + json.dumps(dict(gross_g=gross, tare_g=tare, note=note), sort_keys=True, ensure_ascii=False)
             existing = db.execute('SELECT * FROM inventory_movements WHERE operation_key=?', (operation_key,)).fetchone()
             if existing:
                 if existing['spool_id'] != spool_id or existing['note'] != payload or existing['movement_type'] != 'adjustment':
@@ -239,7 +246,10 @@ class InventoryService:
             delta = round(after - before, 2) if before is not None else after
             now = _now()
             ident = db.execute("INSERT INTO inventory_movements(operation_key,spool_id,movement_type,delta_g,before_weight_g,after_weight_g,note,created_at) VALUES (?,?,'adjustment',?,?,?,?,?)", (operation_key,spool_id,delta,before,after,payload,now)).lastrowid
-            db.execute('UPDATE spools SET current_weight_g=?,empty_spool_weight_g=?,updated_at=? WHERE id=?', (after,tare,now,spool_id))
+            if net:
+                db.execute('UPDATE spools SET current_weight_g=?,updated_at=? WHERE id=?', (after,now,spool_id))
+            else:
+                db.execute('UPDATE spools SET current_weight_g=?,empty_spool_weight_g=?,updated_at=? WHERE id=?', (after,tare,now,spool_id))
             db.commit()
             return {'applied': True, 'movement_id': ident}
 
