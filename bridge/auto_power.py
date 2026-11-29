@@ -20,7 +20,7 @@ class AutoPowerOff:
             return json.loads(row['value']) if row and row['value'] else dict(enabled=False,phase='off',message='Automatisches Ausschalten ist aus.',delay=120)
 
     def configure(self,enabled,job_id=None,delay=120):
-        if delay not in (60,120,180):raise ValueError('Verzögerung muss 1, 2 oder 3 Minuten betragen.')
+        if delay not in (120,180):raise ValueError('Verzögerung muss mindestens 2 Minuten betragen (2 oder 3 Minuten).')
         with connection(self.path) as db:
             db.execute('BEGIN IMMEDIATE')
             if enabled:
@@ -88,7 +88,9 @@ class AutoPowerOff:
         if not self.printer_safe(False):
             self._update(config,phase='waiting_status',due_at=None,message='Buchung abgeschlossen. Warte auf sicheren, verbundenen Druckerstatus.');return
         if config.get('due_at') is None:
-            self._update(config,phase='countdown',due_at=self.clock()+config['delay'],message=f"Buchung abgeschlossen. Ausschalten nach {config['delay']//60} Minute(n) Wartezeit.");return
+            self._update(config,phase='countdown',due_at=self.clock()+max(120,config['delay']),message=f"Buchung abgeschlossen. Ausschalten nach {config['delay']//60} Minute(n) Wartezeit.");return
+        if config.get('delay',120)<120:
+            self._update(config,delay=120,due_at=self.clock()+120,phase='countdown',message='Mindestwartezeit auf 2 Minuten verlängert.');return
         if self.clock()<config['due_at']:return
         if not self.printer_safe(True):
             self._update(config,phase='waiting_status',due_at=None,message='Frische Leerlaufbestätigung fehlt. Ausschalten bleibt gesperrt.');return

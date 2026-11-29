@@ -121,6 +121,12 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
         import secrets
         session.setdefault('csrf_token',secrets.token_urlsafe(32))
         return render_ui(PAGE,active='storage',title='Druckerspeicher',token=session['csrf_token'])
+    @app.get('/pwa/storage')
+    def mobile_storage_page():
+        import secrets
+        from .storage_mobile import render_mobile_storage
+        session.setdefault('csrf_token',secrets.token_urlsafe(32))
+        return render_mobile_storage(PAGE,session['csrf_token'])
     @app.get('/api/storage')
     def storage_list():
         if not storage.lock.acquire(timeout=.5):return jsonify(error='Dateizugriff läuft bereits. Bitte kurz warten.'),409

@@ -50,14 +50,14 @@ Die A1-Abbildung ist eine eigene schematische Darstellung. Eine gesunde Anwendun
 
 ## Spulen im AMS Lite
 
-![AMS Lite mit grafischen Rollen, Material-/Farbvergleich und Schachtauswahl – Beispieldaten](assets/current/ams-lite.png)
+![AMS Lite mit visueller Spulensuche und getrennten Drucker-/Bestandswerten – Beispieldaten](assets/current/spool-picker-desktop.png)
 
 ### Normaler Rollenwechsel über die App
 
 1. Physische Rolle im gewünschten Schacht wechseln.
 2. Den Schacht in der Grafik oder über Slot 1–4 auswählen. Die Grafik zeigt die Spulen mit grauen Flanschen dicht am zentralen Ständer und ordnet A1/A4 oben sowie A2/A3 unten an; die externe Spule steht daneben.
-3. Im Auswahlfeld die **konkrete Bestandsrolle** auswählen. Gleiche Produkte können mehrere unabhängige Rollen besitzen.
-4. Rechts die gewünschte Drucksteuerung wählen: Standard oder ein vorhandenes passendes Profil. Dann „← An Drucker senden …“ öffnen. Die Auswahl allein sendet noch keinen Befehl.
+3. Im Suchfeld die **konkrete Bestandsrolle** finden: Material, Farbname/Bezeichnung, Hersteller oder Spulen-ID (auch `#ID`). Die Einträge zeigen Farbchip, Produkt, Hersteller und gerundetes Restgewicht. Gleiche Produkte können mehrere unabhängige Rollen besitzen.
+4. Rechts die gewünschte Drucksteuerung prüfen: Eine bereits erfolgreich übertragene Zuordnung kann automatisch vorausgewählt sein. Bei einem neuen Produkt das passende vorhandene Profil manuell wählen. Standard nur bewusst wählen; es entfernt die gespeicherte Profilauswahl. Dann „← An Drucker senden …“ öffnen. Die Auswahl allein sendet noch keinen Befehl.
 5. Unter „Änderung prüfen“ bisherige und geplante Farbe, Materialfamilie, Rolle und gegebenenfalls bekanntes Druckerprofil prüfen.
 6. Die geprüfte Übertragung bestätigen. Der Transfer übernimmt Material, Farbe und diese Profilauswahl; die Bestandsrolle wird erst nach Bestätigung beider Druckerbefehle gebunden. Für eine reine Bestandsbindung stattdessen „Automapping →“ beziehungsweise „Auswahl nur im Bestand zuordnen …“ nutzen.
 
@@ -69,7 +69,7 @@ Schreibbefehle verwenden ein aktuelles, vom Drucker bereits bekanntes Profil der
 
 Der Unterbereich zeigt links die **AMS-Werte einschließlich gemeldeter Drucksteuerung und K-Faktor**, rechts die Bestandsrolle und die gewünschte Drucksteuerung. In der Mitte stehen die Übertragungsrichtungen. Auf kleinen Bildschirmen folgt auf die Druckerkarte zuerst die Rollenauswahl und dann die Aktionsgruppe.
 
-Der Material-/Farbbefehl allein ersetzt keine dynamische Drucksteuerung. Beim Wechsel der Bestandsspule wird deshalb auf der rechten Seite nicht unbemerkt das vorherige Profil übernommen. Die gewünschte Auswahl ist bewusst zu treffen:
+Der Material-/Farbbefehl allein ersetzt keine dynamische Drucksteuerung. Beim Wechsel der Bestandsspule wird deshalb auf der rechten Seite nicht unbemerkt das vorherige Profil übernommen. Ohne bestätigte gemerkte Produktzuordnung ist die Auswahl bewusst zu treffen:
 
 - **Standard · kein gespeichertes Profil:** Löst die Zuordnung zu einem gespeicherten K-Profil über die Druckerfunktion. Es wird kein K-Wert erfunden oder auf null geschrieben; der vom Drucker gemeldete effektive K-Wert kann weiterhin angezeigt werden.
 - **Vorhandenes Druckerprofil:** Über „Profile vom Drucker laden“ werden Namen, K-Werte und Düsendurchmesser abgefragt. Nur passende Materialvorlagen mit bekanntem aktuellem Druckerkontext können übertragen werden. Ein bloß ähnlicher Name oder dieselbe Farbe genügt nicht.
@@ -79,6 +79,24 @@ Die Profilliste wird vor Vorschau und Bestätigung einer gespeicherten Auswahl n
 Beim Transfer folgen zwei getrennte Befehle: Material/Farbe und Auswahl der dynamischen Drucksteuerung. Erfolg erfordert für beide eine Befehlsbestätigung und neue passende Schachtwerte, bei einem gespeicherten Profil zusätzlich den erwarteten K-Wert. Erst dann wird die Rolle im Bestand gebunden. Falls nur Material/Farbe bestätigt wurde, zeigt die App ausdrücklich den Teilerfolg an und fordert eine Zustandsprüfung; keine automatische Wiederholung. Der aktive und der angeforderte Schacht bleiben für beide Befehle geschützt.
 
 Die dynamische Drucksteuerung ist unabhängig vom pauschalen 2-g-Verbrauchszuschlag unter Einstellungen. Die Auswahl startet keinen Kalibrierungsdruck. Technische Referenz: [Bambu Studio – DeviceManager.cpp](https://github.com/bambulab/BambuStudio/blob/master/src/slic3r/GUI/DeviceManager.cpp) (`command_get_pa_calibration_tab`, `commnad_select_pa_calibration`).
+
+### Visuelle Suche, Farbchips und andere Schachtbelegungen
+
+Der Farbchip steht unmittelbar links von Material und Bezeichnung. Helle und dunkle Farben haben eine Kontur; transparente Filamente erhalten eine besondere Darstellung, soweit durch vorhandenes Flag, Alpha-Farbwert oder eindeutige Bezeichnung erkennbar. Unbekannte/ungültige Farben sind schraffiert. Fehlendes Restgewicht bleibt ausdrücklich unbekannt. Farbe allein identifiziert keine bestimmte physische Rolle.
+
+Zuletzt erfolgreich verwendete Rollen erscheinen zuerst, ohne doppelte Einträge; die übrigen sind nach Material und Name sortiert. Diese Reihenfolge wird im jeweiligen Browser gespeichert. Der Passend-Filter bedeutet gleiche Materialfamilie und exakt gleiche RGB-Farbe. Bei abweichendem Material den Filter ausschalten. Bereits in anderen Schächten gebundene Rollen sind sichtbar gesperrt; zuerst dort die Bindung ausdrücklich lösen. Der Server prüft dies erneut, auch bei zwischenzeitlichen Änderungen.
+
+Tastatur: Suchfeld fokussieren, tippen, mit Pfeilen auswählen und Enter bestätigen; Escape schließt die Liste, Tab wechselt weiter. Auf dem Telefon ist dieselbe Suche mit großen Einträgen verfügbar. Druckermeldung, aktuelle Bestandsbindung und neue Auswahl sind getrennt dargestellt.
+
+### Einmal gewähltes Flussprofil merken
+
+Beispiel „PETG Metal Gold“: Einmal das passende vorhandene Drucker-Flussprofil wählen, Vorschau prüfen und erfolgreich übertragen. Erst nach bestätigtem Material-/Kalibrierungsrücklesen und erfolgreicher Bestandsbindung merkt sich die App die Auswahl. Bei erneutem Einlegen wird dieses Profil vorausgewählt und mit der bestätigten Hauptaktion wieder aktiviert. Die reine Spulenauswahl sendet keinen Schreibbefehl.
+
+Das funktioniert für alle unterstützten Filamente mit kompatibler vorhandener Druckerkalibrierung. Die Zuordnung gilt für **das konkrete Filamentprodukt, denselben Drucker und denselben Düsendurchmesser**. Eine neue physische Rolle desselben Produkts kann sie übernehmen. Andere Farben/Produkte werden separat angelernt; gleicher Hersteller oder „PETG“ allein genügt nicht. Ohne Produkt-ID wird konservativ nur die konkrete Spule wiedererkannt.
+
+Manuelle Wahl bleibt jederzeit möglich und ersetzt die Erinnerung nach erfolgreichem Transfer. Bestätigtes Standard löscht die gemerkte Zuordnung für diesen Kontext. Vorschau, Abbruch, Teilerfolg und reine Bestandszuordnung lernen nichts. Fehlende/geänderte Profile, geänderte Produktdaten, unbekannte Düse oder fehlender aktueller Material-/Temperaturkontext verlangen erneute Prüfung. Veraltete Profillisten werden bei bestehender Verbindung lesend aktualisiert; bei Fehlern bleibt manuelle Klärung nötig.
+
+**Materialvorlage**, **AMS-Material-/Farbangaben** und **Flusskalibrierung mit K-Faktor** sind verschiedene Dinge. Gespeichert wird eine Zuordnung zu einem realen Drucker-Flussprofil, keine vollständige Bambu-Studio-Slicerdatei. Die App erfindet keine K-Werte, Profilkennungen oder Temperaturen und führt keine Kalibrierung durch. Bei grundlegenden Materialänderungen mit passenden Slicereinstellungen neu slicen.
 
 ### Bestätigung, Zeitbedarf und Sicherheit
 
@@ -229,7 +247,7 @@ Unterstützt wird der implementierte A1/P1-LAN-Kamerastream; X1/RTSP ist nicht i
 
 Die Tapo P110 benötigt eine private Konfiguration und Erreichbarkeit aus dem Container. Die Seite zeigt Leistung in Watt, Tages-/Monatsenergie in kWh und heutige Laufzeit. Diese Messwerte werden nicht einzelnen Druckaufträgen zugerechnet. Fehlende Werte stehen als „—“; nach Fehlern werden alte Daten nicht als neu ausgegeben.
 
-„Status aktualisieren“ fragt einmalig ab. „Live-Status aktivieren“ erlaubt Abfragen alle 5, 10 oder 30 Sekunden; bei unsichtbarem Reiter pausieren sie. Einschalten ist manuell möglich.
+„Status aktualisieren“ fragt einmalig ab. „Live-Status aktivieren“ erlaubt Abfragen alle 5, 10 oder 30 Sekunden; bei unsichtbarem Reiter pausieren sie. Einschalten ist manuell möglich. Unbestätigte Schaltversuche werden nicht automatisch wiederholt.
 
 Beim Ausschalten wird expliziter Druckerleerlauf geprüft. Ein höchstens 30 Sekunden alter bestätigter Zustand IDLE/FINISH kann verwendet werden; ältere Zustände werden neu angefordert. Direkt vor dem Schalten prüft der getrennte Tapo-Hilfsprozess erneut Verbindung, Aktualität und Leerlauf. Laufender oder pausierter Druck, unbekannter Zustand, Offline und fehlende Antwort sperren das Ausschalten. **Eingeschaltetes Druckerlicht blockiert nicht.** Ein ausgeschalteter Drucker kann selbst keinen frischen Leerlauf bestätigen.
 

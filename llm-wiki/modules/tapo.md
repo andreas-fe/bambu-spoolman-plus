@@ -1,0 +1,19 @@
+# Tapo und Abschaltautomatik
+
+[INDEX](../INDEX.md) · [Architektur](../ARCHITECTURE.md) · [Projektstand](../PROJECT_STATE.md)
+
+Stand: 2026-11-18, Codeabgleich des uncommitteten Arbeitsbaums.
+
+[devices.TapoSwitch](../../bridge/devices.py) ruft den isolierten [tapo_worker](../../bridge/tapo_worker.py) auf. Der Worker prüft vor dem Ausschalten erneut den Druckerzustand; `safe_to_power_off` benötigt bestätigte aktuelle sichere Telemetrie. Messwerte werden separat normalisiert, fehlende Werte nicht als null erfunden.
+
+[auto_power.AutoPowerOff](../../bridge/auto_power.py): standardmäßig aus, auf Auftrag bezogen, normales Ende plus erledigte Buchung, mindestens 120 Sekunden Wartezeit; erlaubte Konfiguration 120/180 Sekunden. Abbruch, neuer Auftrag, fehlende Verbindung oder unklarer Schaltversuch verhindern einen blinden Wiederholungsversuch. Keine temperaturbasierte Abkühlprüfung. Bridge-Integration setzt internes Inventar und Echtbetrieb voraus.
+
+
+Prüfanker: [Bridge-Tests](../../tests/test_bridge.py), `test_auto_power_*`, `test_power_off_*`. Vollständiger realer Abschalt-/Messzyklus hier nicht geprüft. [Kosten](costs-journal.md) nutzt Messwerte; [Betrieb](../operations.md) beschreibt Restoregrenzen.
+
+Deploymentprüfung 2026-11-25: 301 lokale Tests, isolierter NAS-Kandidat mit verlustfreiem Testrestore, produktive HTTP-Routen und MCP-Schutzprüfungen erfolgreich. Native Daten unverändert. Keine Hardwareaktion oder neue visuelle Browserprüfung. Beim damaligen Deployment waren alle KI-Schaltanfragen mangels Web-Anmeldung gesperrt; bestehender HTTPS-Zugang nicht erreichbar. Details: [Betrieb](../operations.md#bereitstellung-des-mcp-stands).
+
+Seit dem lokalen Rückbau am 28. November erfolgt das Schalten über die vorhandene Geräteoberfläche oder die auftragsgebundene Abschaltautomatik. Der für die Leistungsmessung verwendete Lesepfad bleibt bestehen.
+
+
+Produktiver Rückbau 2026-11-28: vollständiger lokaler Bridge-Stand als `bambu-spoolman-plus:local-only-20261128` auf NAS bereitgestellt und per SHA-256 bestätigt. Gemeinsame lokale 3MF-Vorprüfung, Desktop/PWA, MQTT-/FTPS-Optimierungen und lokale Tapo-Steuerung erhalten; Assistenzrouten fehlen. Hauptcontainer gesund, Tunnel-Client und MCP-Adapter beendet, aktive MCP-Variablen entfernt. 295 lokale Tests erneut bestanden, isolierter NAS-Testrestore und künstlicher Vorprüfungs-Cachefall erfolgreich; produktive Seiten und native Daten geprüft. Drucker offline: echte MQTT-/FTPS-Verbindung nicht bestätigt, keine Geräteaktionen. [Aktueller Betriebsnachweis](../operations.md#rückbau-der-chatgpt-anbindung).

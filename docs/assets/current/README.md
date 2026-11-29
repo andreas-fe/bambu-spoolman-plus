@@ -1,10 +1,12 @@
 # Aktuelle Screenshots
 
-Stand: 17. November 2026. Die PNG-Dateien wurden mit einem Browser aus den aktuellen Python-/Jinja-Vorlagen dieser Anwendung gerendert. Produkte, Hersteller, Rollen, Auftragsnamen, Journalzeilen und Energiemesswerte sind ausschließlich künstliche Dokumentationsdaten. Es wurden keine produktiven Datenbanken, privaten Konfigurationen oder Kameraaufnahmen verwendet. Die Aufnahmen lösten keine Geräteaktionen aus.
+Stand: 29. November 2026. Bestehende Aufnahmen stammen vom 17. November; die zwei Spulensuche-Aufnahmen unten vom 29. November. Die PNG-Dateien wurden mit einem Browser aus den aktuellen Python-/Jinja-Vorlagen dieser Anwendung gerendert. Produkte, Hersteller, Rollen, Auftragsnamen, Journalzeilen und Energiemesswerte sind ausschließlich künstliche Dokumentationsdaten. Es wurden keine produktiven Datenbanken, privaten Konfigurationen oder Kameraaufnahmen verwendet. Die Aufnahmen lösten keine Geräteaktionen aus.
 
 | Datei | Bereich |
 |---|---|
 | printer.png | A1-Status, Fortschritt, Restzeit und aktiver Schacht |
+| spool-picker-desktop.png | Neue gemeinsame Spulensuche, Bestands-/Druckertrennung und gemerktes Beispielprofil (29.11.) |
+| spool-picker-mobile.png | Mobile Combobox mit Farbchips und anderer Schachtbelegung (29.11.) |
 | ams-lite.png | Grafisches AMS Lite, Rollenwahl und Material-/Farbvergleich |
 | spools.png | Suchbare physische Spulen |
 | products.png | Produktstammdaten einschließlich Leerspulengewicht |
@@ -25,3 +27,5 @@ Stand: 17. November 2026. Die PNG-Dateien wurden mit einem Browser aus den aktue
 | settings.png | Simulation, Zuordnung und deaktivierter Flusszuschlag |
 
 Die Gerätezustände sind Beispieldaten und kein Hardwaretestnachweis. Die Kamera bleibt bewusst geschlossen; das Bild enthält keinen künstlich als Livebild ausgegebenen Stream. Der Stand der Hardwareprüfungen steht in [DEPLOYMENT.md](../../../DEPLOYMENT.md). Die ältere Aufnahme `../gui-v2.4.3.jpg` ist eine historische Oberfläche und beschreibt nicht den heutigen Plus-Stand.
+
+Die neuen Spulensuche-Aufnahmen wurden aus der isolierten UI-Fixture erzeugt, für die Darstellung mit verkürztem synthetischem Farbnamen. Keine produktive Datenbank oder Geräteverbindung.

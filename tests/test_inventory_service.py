@@ -113,3 +113,18 @@ def test_adjustment_is_idempotent_and_cannot_make_balance_negative(tmp_path):
     with connection(path) as db:
         assert db.execute("SELECT current_weight_g FROM spools WHERE id=?", (spool_id,)).fetchone()[0] == 8
         assert db.execute("SELECT COUNT(*) FROM inventory_movements").fetchone()[0] == 1
+
+
+@pytest.mark.parametrize('initial', [None,100.0])
+def test_set_remaining_preserves_tare_and_is_idempotent(tmp_path,initial):
+    path,service,spool_id=inventory(tmp_path,initial)
+    with connection(path) as db:db.execute('UPDATE spools SET empty_spool_weight_g=250 WHERE id=?',(spool_id,))
+    args=dict(operation_key='mobile-remaining',spool_id=spool_id,remaining_grams=75.5)
+    assert service.set_remaining_stock(**args)['applied']
+    assert not service.set_remaining_stock(**args)['applied']
+    with connection(path) as db:
+        row=db.execute('SELECT * FROM spools WHERE id=?',(spool_id,)).fetchone()
+        assert row['current_weight_g']==75.5 and row['empty_spool_weight_g']==250
+        assert db.execute('SELECT count(*) FROM inventory_movements').fetchone()[0]==1
+    with pytest.raises(IdempotencyConflict):service.set_remaining_stock(**dict(args,remaining_grams=50))
+    with pytest.raises(ValueError):service.set_remaining_stock(**dict(args,operation_key='bad',remaining_grams=float('nan')))

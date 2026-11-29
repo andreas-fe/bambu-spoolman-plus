@@ -2,6 +2,10 @@
 
 Stand: 16. November 2026. Bedienabläufe und Screenshots stehen in der [Bedienungsanleitung](user-guide.md), Sicherung und Migration in [Plus-Betrieb](plus-operations.md).
 
+## 3MF-Druckvorprüfung
+
+[Die lokale Vorprüfung](preflight.md) verwendet über `bridge/storage_actions.py` vollständig untersuchte Plattenmetadaten aus dem Cache und einen lesenden AMS-/Bestandssnapshot. Die separate Startprüfung mit Fingerabdruck und Einmalfreigabe erfolgt über `prepare_start`.
+
 ## Komponenten und Verbindungen
 
 | Verbindung | Aufgabe |
@@ -171,3 +175,11 @@ Große Modell-JSON-Antworten (über 256 KiB) werden nur bei ausgehandeltem `Acce
 Nur die Bildidentität erhält `thumbnail_version=2`. Die allgemeine Metadaten-/Geometrieidentität bleibt unverändert. `matching_cached_image` kann das erste tatsächlich geprüfte Plattenbild aus vorhandenen Metadaten in den neuen Bildcache übernehmen, auch ohne neue Druckerübertragung. Versionierte Thumbnail-URLs verhindern die Wiederverwendung alter Browserbilder. Bildermigration und vorbereitete Testbilder betreffen ausschließlich den löschbaren Vorschau-Cache.
 
 Die gemeinsame WebGL-Beleuchtung hebt dunkle Farben zur Formkontrolle an; ein Hinweis macht die Abweichung von exakten Filamentfarben sichtbar. Die Standardkamera blickt stärker von oben. Beide Dialoge verwenden denselben Fußleistenstil für „Schließen“, ohne Abbruch- oder Druckstartlogik zu verändern.
+
+## Gemerkte Flusskalibrierung und visuelle Auswahl
+
+Desktop (`ams_ui.py`) und PWA (`pwa/app.js`) verwenden dieselbe Combobox in `pwa/spool-picker.js` und gemeinsame bestehende AMS-Endpunkte. Browserlokal bleibt ausschließlich die Reihenfolge zuletzt erfolgreich verwendeter Rollen. Der Server verhindert versehentliche Doppelbindungen sowohl vor Freigabe als auch atomar während der Bestandsbindung.
+
+`calibration_memory.py` speichert bestätigte Profilzuordnungen in vorhandenen nicht geheimen `settings`-Einträgen. Kontext ist die konkrete Produkt-ID, der Drucker und die Düse, bei fehlender Produkt-ID nur die physische Spule. Produkt-Signatur und Snapshot des Profils einschließlich Index, Filamentvorlage, Name, Düse und K-Wert werden vor automatischer Vorauswahl geprüft. `GET /api/ams/profile-choice` aktiviert nichts und kann veraltete Listen bei bestehender Verbindung lesend aktualisieren.
+
+Der schreibende Ablauf bleibt Material-/Farbtransfer, neue Bestätigung, Kalibrierungsauswahl, neue Bestätigung und anschließend atomare Bestandsbindung inklusive Lernen. Fehlgeschlagene/abgebrochene Transfers und reine Bestandszuordnung lernen nichts. Manuelle Wahl ersetzt die Erinnerung nach Erfolg; Standard löscht sie. Kein Schemawechsel, keine neue Hardware und keine vollständige Slicerprofilsynchronisierung. Export/Restore und Betriebsbackup erfassen die vorhandenen Settings. [Funktions-/Prüfstand](current-state.md).

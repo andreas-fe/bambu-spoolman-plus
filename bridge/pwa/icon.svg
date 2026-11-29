@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ams-visual" viewBox="0 -130 610 610">
+<rect x="-100" y="-200" width="1100" height="1100" fill="#10212a"/><rect x="25" y="15" width="560" height="300" rx="20" fill="#10212a" stroke="#344957"/>
+<rect x="620" y="15" width="255" height="300" rx="20" fill="#12232c" stroke="#344957"/>
+<path d="M306 55V247" stroke="#aeb8bd" stroke-width="27" stroke-linecap="round"/><path d="M268 83H344M268 221H344" stroke="#929fa7" stroke-width="11"/>
+<g class="ams-filament-paths" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path data-thread="0" d="M240 127V155H515V320H575"/><path data-thread="1" d="M240 265V283H505V325H575"/><path data-thread="2" d="M372 265V293H495V330H575"/><path data-thread="3" d="M372 127V146H525V315H575"/><path data-thread="external" d="M745 211V285H610V325H575"/>
+</g>
+
+<g data-visual-slot="0" transform="translate(240,83)">
+<title data-visual-title="">AMS Slot 1</title><rect class="spool-choice" x="-51" y="-62" width="102" height="130" rx="14" fill="transparent"/>
+<ellipse cx="28" cy="0" rx="12" ry="54" fill="#c8d0d5" stroke="#87979f" stroke-width="2"/>
+<rect class="spool-body" data-visual-color="" x="-28" y="-44" width="56" height="88" fill="#61B6AA"/>
+<path d="M-23 -40H23M-23 40H23" stroke="#ffffff30" stroke-width="2"/>
+<ellipse cx="-28" cy="0" rx="12" ry="54" fill="#d5dce0" stroke="#87979f" stroke-width="2"/><ellipse cx="-28" cy="0" rx="2.5" ry="9" fill="#8d9da5"/>
+<text data-visual-material="" data-visual-ink="" text-anchor="middle" y="-6" fill="white" font-size="13" font-family="sans-serif"></text>
+<path data-visual-ink="" d="M-9 20L5 6L10 11L-4 25H-9ZM-9 29H10V32H-9Z" fill="white"/>
+<text x="-65" y="5" text-anchor="end" fill="#c5cfd8" font-size="14" font-family="sans-serif">A1</text><circle data-visual-binding="" cx="0" cy="61" r="4" fill="#80919d"/>
+
+</g>
+<g data-visual-slot="1" transform="translate(240,221)">
+<title data-visual-title="">AMS Slot 2</title><rect class="spool-choice" x="-51" y="-62" width="102" height="130" rx="14" fill="transparent"/>
+<ellipse cx="28" cy="0" rx="12" ry="54" fill="#c8d0d5" stroke="#87979f" stroke-width="2"/>
+<rect class="spool-body" data-visual-color="" x="-28" y="-44" width="56" height="88" fill="#DCC86C"/>
+<path d="M-23 -40H23M-23 40H23" stroke="#ffffff30" stroke-width="2"/>
+<ellipse cx="-28" cy="0" rx="12" ry="54" fill="#d5dce0" stroke="#87979f" stroke-width="2"/><ellipse cx="-28" cy="0" rx="2.5" ry="9" fill="#8d9da5"/>
+<text data-visual-material="" data-visual-ink="" text-anchor="middle" y="-6" fill="white" font-size="13" font-family="sans-serif"></text>
+<path data-visual-ink="" d="M-9 20L5 6L10 11L-4 25H-9ZM-9 29H10V32H-9Z" fill="white"/>
+<text x="-65" y="5" text-anchor="end" fill="#c5cfd8" font-size="14" font-family="sans-serif">A2</text><circle data-visual-binding="" cx="0" cy="61" r="4" fill="#80919d"/>
+
+</g>
+<g data-visual-slot="2" transform="translate(372,221)">
+<title data-visual-title="">AMS Slot 3</title><rect class="spool-choice" x="-51" y="-62" width="102" height="130" rx="14" fill="transparent"/>
+<ellipse cx="28" cy="0" rx="12" ry="54" fill="#c8d0d5" stroke="#87979f" stroke-width="2"/>
+<rect class="spool-body" data-visual-color="" x="-28" y="-44" width="56" height="88" fill="#9AB8E6"/>
+<path d="M-23 -40H23M-23 40H23" stroke="#ffffff30" stroke-width="2"/>
+<ellipse cx="-28" cy="0" rx="12" ry="54" fill="#d5dce0" stroke="#87979f" stroke-width="2"/><ellipse cx="-28" cy="0" rx="2.5" ry="9" fill="#8d9da5"/>
+<text data-visual-material="" data-visual-ink="" text-anchor="middle" y="-6" fill="white" font-size="13" font-family="sans-serif"></text>
+<path data-visual-ink="" d="M-9 20L5 6L10 11L-4 25H-9ZM-9 29H10V32H-9Z" fill="white"/>
+<text x="65" y="5" text-anchor="start" fill="#c5cfd8" font-size="14" font-family="sans-serif">A3</text><circle data-visual-binding="" cx="0" cy="61" r="4" fill="#80919d"/>
+
+</g>
+<g data-visual-slot="3" transform="translate(372,83)">
+<title data-visual-title="">AMS Slot 4</title><rect class="spool-choice" x="-51" y="-62" width="102" height="130" rx="14" fill="transparent"/>
+<ellipse cx="28" cy="0" rx="12" ry="54" fill="#c8d0d5" stroke="#87979f" stroke-width="2"/>
+<rect class="spool-body" data-visual-color="" x="-28" y="-44" width="56" height="88" fill="#DB948E"/>
+<path d="M-23 -40H23M-23 40H23" stroke="#ffffff30" stroke-width="2"/>
+<ellipse cx="-28" cy="0" rx="12" ry="54" fill="#d5dce0" stroke="#87979f" stroke-width="2"/><ellipse cx="-28" cy="0" rx="2.5" ry="9" fill="#8d9da5"/>
+<text data-visual-material="" data-visual-ink="" text-anchor="middle" y="-6" fill="white" font-size="13" font-family="sans-serif"></text>
+<path data-visual-ink="" d="M-9 20L5 6L10 11L-4 25H-9ZM-9 29H10V32H-9Z" fill="white"/>
+<text x="65" y="5" text-anchor="start" fill="#c5cfd8" font-size="14" font-family="sans-serif">A4</text><circle data-visual-binding="" cx="0" cy="61" r="4" fill="#80919d"/>
+
+</g>
+<g data-visual-slot="external" transform="translate(745,145)">
+<title data-visual-title="">Externe Spule</title><rect class="spool-choice" x="-90" y="-78" width="180" height="160" rx="15" fill="transparent"/><ellipse cx="28" cy="0" rx="12" ry="54" fill="#c8d0d5" stroke="#87979f" stroke-width="2"/><rect class="spool-body" data-visual-color="" x="-28" y="-44" width="56" height="88" fill="#71818c"/><ellipse cx="-28" cy="0" rx="12" ry="54" fill="#d5dce0" stroke="#87979f" stroke-width="2"/><ellipse cx="-28" cy="0" rx="2.5" ry="9" fill="#8d9da5"/><text data-visual-material="" data-visual-ink="" y="-6" text-anchor="middle" fill="white" font-size="13" font-family="sans-serif"></text><path data-visual-ink="" d="M-9 20L5 6L10 11L-4 25H-9ZM-9 29H10V32H-9Z" fill="white"/><text y="-60" text-anchor="middle" fill="#edf2f8" font-size="15" font-family="sans-serif">Extern</text><circle data-visual-binding="" cy="62" r="4" fill="#80919d"/>
+</g>
+<g transform="translate(575,323)"><rect x="-15" y="-17" width="30" height="30" rx="5" fill="#b9c8d0"/><circle r="8" fill="#172e36" stroke="#00ae42" stroke-width="3"/><path d="M-7 13H7L0 24Z" fill="#dcaf58"/></g>
+</svg>

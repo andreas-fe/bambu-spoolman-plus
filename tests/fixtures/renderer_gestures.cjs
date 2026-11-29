@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+let raf=0,frames=new Map(),settle=null,locations=0,draws=[],scale=0;
+global.requestAnimationFrame=fn=>{frames.set(++raf,fn);return raf};global.cancelAnimationFrame=id=>frames.delete(id);
+global.setTimeout=fn=>{settle=fn;return 1};global.clearTimeout=()=>{};
+global.devicePixelRatio=3;global.localStorage={getItem:()=>null};
+global.document={documentElement:{hasAttribute:()=>true},fullscreenElement:null};global.ResizeObserver=class{observe(){}disconnect(){}};
+const ext={vertexAttribDivisorANGLE(){},drawArraysInstancedANGLE:(mode,start,vertices,instances)=>draws.push({vertices,instances,lines:vertices===2})};
+const gl=new Proxy({getExtension:()=>ext,getShaderParameter:()=>true,getProgramParameter:()=>true,getAttribLocation:()=>0,getUniformLocation:(p,name)=>{locations++;return name},createBuffer:()=>({}),createShader:()=>({}),createProgram:()=>({}),uniform1f:(loc,value)=>{if(loc==='scale')scale=value}}, {get:(target,key)=>key in target?target[key]:(()=>{})});
+const events={};let antialias;
+const canvas={clientWidth:350,clientHeight:280,width:0,height:0,closest:()=>null,setPointerCapture(){},getContext:(name,options)=>{antialias=options.antialias;return gl},addEventListener:(name,fn)=>events[name]=fn};
+const encode=x=>Buffer.from(x.buffer).toString('base64');
+const model={segments:1,positions:encode(new Float32Array([0,0,0.2,10,10,0.2])),colors:Buffer.from([255,255,255,255,255,255]).toString('base64'),dimensions:encode(new Float32Array([0.4,0.2])),bounds:[[0,0,0.2],[10,10,0.2]]};
+eval(fs.readFileSync(process.argv[2],'utf8')+'\nglobalThis.viewerFactory=createModelViewer;');
+const viewer=global.viewerFactory(model,canvas);assert.equal(antialias,false);assert.equal(canvas.width,525);assert.equal(draws[0].vertices,24);const initialLocations=locations;
+const flush=()=>{const list=[...frames.values()];frames.clear();list.forEach(fn=>fn())};
+const event=(id,x,y=0)=>({pointerId:id,clientX:x,clientY:y,pointerType:'touch',preventDefault(){}});
+events.pointerdown(event(1,0));events.pointermove(event(1,10));events.pointermove(event(1,20));assert.equal(frames.size,1);flush();assert.equal(canvas.width,350);assert.equal(locations,initialLocations);
+events.pointerdown(event(2,120));events.pointermove(event(2,130));flush();assert.ok(Math.abs(scale-1.1)<.0001);
+events.pointerup(event(2,130));events.pointerup(event(1,20));assert.ok(settle);settle();flush();assert.equal(canvas.width,525);
+viewer.dispose();const count=draws.length;viewer.zoom(2);flush();assert.equal(draws.length,count);
+console.log('Gesture frames coalesced, interaction resolution reduced, uniform locations reused, quality restored and disposed viewer remains idle.');
+// A large model must draw ALL paths during gestures, using lines rather than millions of prisms.
+const largeCount=400001,largePositions=new Float32Array(largeCount*6),largeColors=new Uint8Array(largeCount*6),largeDimensions=new Float32Array(largeCount*2);
+largeColors.fill(255);for(let i=0;i<largeCount;i++){largePositions[i*6+2]=.2;largePositions[i*6+3]=10;largePositions[i*6+4]=10;largePositions[i*6+5]=.2;largeDimensions[i*2]=.4;largeDimensions[i*2+1]=.2;}
+gl.drawArrays=(mode,start,vertices)=>draws.push({lines:true,vertices});
+const large=global.viewerFactory({...model,segments:largeCount,positions:encode(largePositions),colors:encode(largeColors),dimensions:encode(largeDimensions)},canvas);
+assert.equal(large.interactionSimplified,true);assert.equal(draws.at(-1).instances,largeCount);assert.equal(canvas.width,438);
+events.pointerdown(event(3,30));events.pointermove(event(3,60));flush();assert.equal(draws.at(-1).lines,true);assert.equal(draws.at(-1).vertices,2);assert.equal(draws.at(-1).instances,largeCount);assert.equal(canvas.width,438);
+events.pointerup(event(3,60));settle();flush();assert.equal(draws.at(-1).instances,largeCount);
+large.dispose();console.log('Large-model gestures preserve every path; full surfaces restored without resizing the framebuffer.');

@@ -1,0 +1,20 @@
+# Drucker und Speicher
+
+[INDEX](../INDEX.md) · [Architektur](../ARCHITECTURE.md) · [Projektstand](../PROJECT_STATE.md)
+
+Stand: 2026-11-18, Codeabgleich des uncommitteten Arbeitsbaums.
+
+[Bridge](../../bridge/bridge.py): MQTT-Verarbeitung, Auftragsplanung und Worker. [PrinterTelemetry](../../bridge/printer_telemetry.py) bewahrt Statusdeltas und prüft Aktualität sowie Bestätigungen. Fehlender Status ist kein bestätigter Leerlauf.
+
+[printer_storage](../../bridge/printer_storage.py) kapselt FTPS und Zugriffssperren; [storage_ui](../../bridge/storage_ui.py) liefert die Speicheroberfläche. [archive_preview](../../bridge/archive_preview.py), [storage_metadata](../../bridge/storage_metadata.py) und [metadata_draft](../../bridge/metadata_draft.py) unterscheiden vorläufige Daten und vollständig geprüfte Platteninformationen. [print_start.prepare_start](../../bridge/print_start.py) prüft die Startauswahl; Vorschaubild oder 3D-Cache ersetzt keine Startfreigabe.
+
+[preview_cache](../../bridge/preview_cache.py), [archive_cache](../../bridge/archive_cache.py) und [model_preview](../../bridge/model_preview.py) haben unterschiedliche Aufgaben. [model_renderer](../../bridge/model_renderer.py) rendert Druckbahnen; keine CAD-Geometrie. Aktueller Bildfix ist im [Anwendungs-Changelog](../../CHANGELOG.md) berichtet.
+
+Seit 2026-11-25 im lokalen Arbeitsbaum und auf dem NAS bereitgestellt: [Vorprüfung](../../bridge/preflight.py) für geslicte Platten mit bekanntem Material, Farbe und Restbestand. [Speicheraktionen](../../bridge/storage_actions.py) verwenden vollständig geprüfte, gecachte Dateimetadaten für Desktop und PWA. Sie liefert eine Simulation vor der getrennten Startfreigabe.
+
+Prüfanker: [Telemetrietests](../../tests/test_printer_telemetry.py), [Speichertests](../../tests/test_printer_storage.py), [Druckstarttests](../../tests/test_print_start.py), [Archivtests](../../tests/test_archive_preview.py). Hardwarestand nicht in dieser Runde bestätigt. Siehe [AMS](ams.md).
+
+Deploymentprüfung 2026-11-25: 301 lokale Tests, isolierter NAS-Kandidat mit verlustfreiem Testrestore, produktive HTTP-Routen und MCP-Schutzprüfungen erfolgreich. Native Daten unverändert. Keine Hardwareaktion oder neue visuelle Browserprüfung. KI-Schaltfreigabe mangels Web-Anmeldung gesperrt; bestehender HTTPS-Zugang nicht erreichbar. Details: [Betrieb](../operations.md#bereitstellung-des-mcp-stands).
+
+
+Produktiver Rückbau 2026-11-28: vollständiger lokaler Bridge-Stand als `bambu-spoolman-plus:local-only-20261128` auf NAS bereitgestellt und per SHA-256 bestätigt. Gemeinsame lokale 3MF-Vorprüfung, Desktop/PWA, MQTT-/FTPS-Optimierungen und lokale Tapo-Steuerung erhalten; Assistenzrouten fehlen. Hauptcontainer gesund, Tunnel-Client und MCP-Adapter beendet, aktive MCP-Variablen entfernt. 295 lokale Tests erneut bestanden, isolierter NAS-Testrestore und künstlicher Vorprüfungs-Cachefall erfolgreich; produktive Seiten und native Daten geprüft. Drucker offline: echte MQTT-/FTPS-Verbindung nicht bestätigt, keine Geräteaktionen. [Aktueller Betriebsnachweis](../operations.md#rückbau-der-chatgpt-anbindung).
