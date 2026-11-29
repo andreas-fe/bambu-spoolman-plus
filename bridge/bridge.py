@@ -1153,9 +1153,9 @@ def on_message(client, userdata, msg):
                 if not isinstance(unit,dict):continue
                 for tray in unit.get('tray',[]) if isinstance(unit.get('tray'),list) else []:
                     if not isinstance(tray,dict) or 'id' not in tray:continue
-                    fields={key:tray[key] for key in ('tray_type','tray_color','tray_info_idx','cali_idx')
-                            if key in tray}
-                    if fields:signals['ams.slot.'+str(tray['id'])]=fields
+                    for key in ('tray_type','tray_color','tray_info_idx','cali_idx'):
+                        if key in tray:
+                            signals['ams.slot.'+str(tray['id'])+'.'+key] = tray[key]
         changed = False
         for key,value in signals.items():
             encoded = json.dumps(value, sort_keys=True, default=str)
