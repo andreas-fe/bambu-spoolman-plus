@@ -3,6 +3,7 @@
 No inventory database access. No automatic delete, retry, resume or print start.
 """
 import hashlib
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -66,11 +67,14 @@ class Archive:
         if (self.root/'archive.sqlite3').is_symlink():raise ValueError('Unsicherer Archivindex.')
         return self.root
 
+    @contextmanager
     def db(self):
         self.check_root()
         db=sqlite3.connect(self.root/'archive.sqlite3',timeout=15)
         db.row_factory=sqlite3.Row
-        return db
+        try:
+            with db:yield db
+        finally:db.close()
 
     def status(self):
         try:
