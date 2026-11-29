@@ -3,6 +3,7 @@ import time
 import threading
 import math
 from .pressure_advance import parse_profiles
+from .printer_insights import stage_label, parse_hms
 
 
 class AMSCommandRejected(ValueError):
@@ -44,6 +45,18 @@ class PrinterTelemetry:
                 while len(self._ams_commands)>32:
                     old=next(iter(self._ams_commands));self._ams_commands.pop(old);self._ams_command_times.pop(old,None)
                 self._state_changed.notify_all()
+        if 'hms' in payload or 'print_error' in payload:
+            self.status['hms_errors'] = parse_hms(payload, self.status.get('hms_errors'))
+        for field, key in (('bed_temper', 'bed_temp'), ('nozzle_temper', 'nozzle_temp'),
+                           ('bed_target_temper', 'bed_target_temp'), ('nozzle_target_temper', 'nozzle_target_temp')):
+            if field in payload:
+                try:
+                    value = float(payload[field])
+                    if math.isfinite(value) and 0 <= value <= 350:
+                        self.status[key] = value
+                        self.status[key + '_seen_at'] = time.time()
+                except (ValueError, TypeError, OverflowError):
+                    pass
         if 'nozzle_diameter' in payload:
             self.status['nozzle_diameter'] = str(payload['nozzle_diameter'])
         if payload.get('command') == 'extrusion_cali_get':
@@ -156,6 +169,9 @@ class PrinterTelemetry:
                 self.status.update(remaining_minutes=math.ceil(minutes), remaining_seen_at=time.time())
             except (ValueError,TypeError,OverflowError):
                 self.status.update(remaining_minutes=None, remaining_seen_at=0)
+        if state in ('IDLE', 'FINISH', 'OFFLINE') and 'stg_cur' not in payload:
+            self.status['stage'] = None
+            self.status['stage_label'] = None
         if state == 'FINISH':
             self.status.update(remaining_minutes=0, remaining_seen_at=time.time())
         elif state in ('IDLE','OFFLINE','FAILED','CANCEL','CANCELLED','CANCELED','STOPPED','ERROR'):
@@ -167,6 +183,8 @@ class PrinterTelemetry:
                     self.status[target] = max(0, min(100, value)) if target == 'progress' else value
                 except (TypeError, ValueError, OverflowError):
                     pass
+        if 'stg_cur' in payload:
+            self.status['stage_label'] = stage_label(self.status.get('stage'))
         if subtask:
             self.status['subtask_name'] = subtask
         mapping = payload.get('ams_mapping') or ams.get('ams_mapping')
