@@ -117,6 +117,7 @@ class MQTTDiagnostics:
                 self.reconnects += 1
             self.connected = True
             self.connected_at = self.clock()
+            self.last_report_at = None  # Old MQTT messages never attest to the new session.
             self.disconnect_reason = ""
 
     def on_disconnect(self, reason=None):
