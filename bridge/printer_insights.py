@@ -78,7 +78,8 @@ def parse_hms(payload, previous=None):
     if "hms" in payload:
         raw = payload["hms"]
         if isinstance(raw, list):
-            errors = []
+            # A partial HMS refresh must not erase the independent print_error.
+            errors = [e for e in errors if e.get("print_error")]
             for item in raw[:24]:
                 if not isinstance(item, dict):
                     continue
