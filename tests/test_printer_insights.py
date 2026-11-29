@@ -110,6 +110,19 @@ def test_idle_blocks_on_missing_status_or_active_job():
     assert len(calls) == 1
 
 
+def test_finish_is_not_observed_idle():
+    auto, sample, now, calls = idle_fixture()
+    sample['state'] = 'FINISH'
+    auto.poll()
+    now[0] += 3600
+    auto.poll()
+    assert not calls
+    sample['state'] = 'IDLE'
+    auto.poll()
+    assert auto.status()['phase'] == 'countdown'
+    assert auto.status()['remaining_seconds'] == 1800
+
+
 def test_idle_blocks_for_heating_or_ams_activity():
     auto, sample, now, calls = idle_fixture()
     auto.poll()
