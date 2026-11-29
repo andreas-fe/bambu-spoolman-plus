@@ -1145,7 +1145,10 @@ def on_message(client, userdata, msg):
         started_to_enqueue=None
         state, filename, subtask, ams_map, ams_map2 = telemetry.update(p, normalized_color)
         # Count actual device changes, not page views or repeated status packets.
-        signals = {key:p[key] for key in ('gcode_state','stg_cur','bed_target_temper','nozzle_target_temper','lights_report','hms','print_error') if key in p}
+        signals = {key:p[key] for key in ('gcode_state','stg_cur','bed_target_temper','nozzle_target_temper','hms','print_error') if key in p}
+        for light in p.get('lights_report',[]) if isinstance(p.get('lights_report'),list) else []:
+            if isinstance(light,dict) and light.get('node') and light.get('mode') in ('on','off'):
+                signals['light.'+str(light['node'])] = light['mode']
         ams_msg = p.get('ams')
         if isinstance(ams_msg, dict):
             signals.update({'ams.'+key:ams_msg[key] for key in ('tray_now','tray_tar','ams_status','ams_rfid_status') if key in ams_msg})
