@@ -2,9 +2,17 @@
 
 Stand: 29. November 2026. Das Repository enthält den geprüften Plus-Quellstand einschließlich aller neuen Python-Module. Persönliche Infrastruktur, Gerätezugänge, Bestandszahlen, private Sicherungspfade werden nicht veröffentlicht. Referenz-Image-Tags dienen als nachvollziehbare Versionsbezeichnungen, nicht als Zugangsdaten.
 
-## Aktueller produktiver Prüfstand
+## Aktueller Produktivstand: NAS-Archiv und Geräteoptimierungen
 
-Der vollständige lokale Bridge-Quellstand ist auf dem Referenz-NAS als `bambu-spoolman-plus:profile-memory-20261129` produktiv. Sämtliche Quelldateien wurden per SHA-256 mit dem laufenden Image verglichen. Bestehender Datenmount, drei vorhandene Netze, internes Inventar und Echtbetrieb blieben erhalten. Keine neuen Ports oder Fernzugriffsfreigaben.
+`bambu-spoolman-plus:nas-archive-20261129` läuft gesund; vollständiges `bridge/` aus Quellcode `c292a34` per SHA-256 bestätigt. Vor Wechsel verbundener A1 in frischem IDLE, keine offenen Jobs/Transfers, Null-Heizsollwerte und unaktiver AMS-/RFID-/Phasenzustand lesend bestätigt. Vorheriger Offline-Blocker nach Einschalten durch den Betreiber aufgehoben. Bestehender Datenmount, drei Netze, Ports, internes Inventar und Echtbetrieb erhalten, genau ein Archivmount ergänzt. Kein Schemawechsel.
+
+337 Tests lokal und in Veröffentlichungsarbeitskopie, NAS Python 3.11: 335 bestanden und zwei separat lokal bestandene Node-Tests mangels Node übersprungen. Syntax- und synthetische Desktop-/Mobile-Browserprüfungen erfolgreich. Sicherungen/Prüfsummen/zweite Kopie/finale gestoppte Datensicherung/isolierter verlustfreier Testrestore geprüft. Produktiv Health, Desktop/PWA/Inventar/Geräte-/Speicher-/Archiv-/Video-/Einstellungsrouten und Assets bestätigt. Ein echtes JPEG-Kamerabild empfangen und Stream geschlossen, kein Bild gespeichert.
+
+Bestände, AMS-Bindungen, Profil-Erinnerungen, Journal, Kosten und vorherige Einstellungen erhalten. Nur gewünschte Idle-Konfiguration/Latch ergänzt: aktiviert, 30 Minuten; echter Countdown beobachtet, kein Off-Test. Lichtautomatik bleibt bewusst wählbar und aus. `/timelapse` lesend verifiziert und freigegeben; keine passende Aufnahme vorhanden. Kein echter Druck-, AMS-, Licht-, Tapo-, Upload- oder Dateilöschtest. Altimage/Rückweg erhalten, kein Rollback benötigt; Tunnel/MCP weiter beendet. [Genaue Bedienung und verbleibende Hardwareprüfungen](docs/nas-archive.md) · [Betriebsnachweis](llm-wiki/operations.md#nas-archiv-und-geraeteautomatiken-produktiv).
+
+## Vorheriger Prüfstand: Flussprofil-Erinnerung
+
+Der zuvor bereitgestellte lokale Bridge-Quellstand war auf dem Referenz-NAS als `bambu-spoolman-plus:profile-memory-20261129` produktiv. Sämtliche Quelldateien wurden per SHA-256 mit dem laufenden Image verglichen. Bestehender Datenmount, drei vorhandene Netze, internes Inventar und Echtbetrieb blieben erhalten. Keine neuen Ports oder Fernzugriffsfreigaben.
 
 Vor Wechsel: verbundener Drucker in frischem `IDLE`, kein aktiver/offener Auftrag, keine aktive Abschaltautomatik. Konfiguration, Quellen, Daten und bisheriges Hauptimage wurden geschützt gesichert, mit Prüfsummen und separater zweiter Kopie geprüft. Finale konsistente Sicherung bei gestoppter Bridge, isolierter verlustfreier nativer Testrestore und Integritäts-/Fremdschlüsselprüfung erfolgreich. Nach Wechsel: Container gesund, Drucker verbunden/IDLE, native Bestands-, Zuordnungs-, Journal-, Kosten- und Einstellungsdaten unverändert. Kein Geräte-Schreibtest und kein vorab angelerntes produktives Flussprofil.
 

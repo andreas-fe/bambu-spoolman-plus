@@ -1,5 +1,26 @@
 # Wiki-Änderungen
 
+
+## 2026-11-29 · NAS-Archiv und geprüfte Geräteoptimierungen produktiv
+
+`bambu-spoolman-plus:nas-archive-20261129` läuft gesund; vollständiger Bridge-Quellstand per SHA-256 bestätigt. Quellcode-Commit `c292a34` auf dem erweiterten Draft-PR #3; ursprünglicher lokaler Branch/HEAD und alle vorbestehenden uncommitteten Änderungen erhalten. Anfangsblocker Offline-Drucker nach Einschalten durch den Betreiber aufgehoben: bestehende MQTT-Verbindung frisch `IDLE`, Heizsollwerte und AMS-/RFID-Status 0, keine aktive Sonderphase. Ein begrenzter rein lesender Zusatzlistener bestätigte diese Felder und wurde danach beendet; keine zweite permanente Verbindung.
+
+- Draft #3 geprüft und korrigiert: HMS-Bitfelder/Module, Phase 0, Reconnect-Frische, gemeinsamer tatsächlicher MJPEG-Reader, bestätigte serialisierte Lichtautomatik mit manueller Priorität, positive Geräte-Inaktivitätsbelege, persistente Sperre unklarer Schaltversuche und kurzlebiges Header-Token statt URL.
+- NAS-Archiv in vorhandener Desktop-/PWA-Speicherverwaltung: persistente Jobs und separater Bind-Mount, Streaming/Größe/SHA/Quellkontrolle, atomare Veröffentlichung, zweistufiges Move, eindeutiger Restore mit vollständigem Rücklesen, AVI/MP4 und Download/MP4-Range. Keine automatische Druckauslösung oder Aufnahme. `/timelapse` und `/recorder` am konkreten A1 lesend verifiziert; nur `/timelapse` als Timelapse-Quelle freigegeben, dort aktuell keine passenden Videos. Kein Videoerfolg erfunden.
+- 337 Tests lokal (Python 3.14.10), erneut in Veröffentlichungsarbeitskopie; NAS Python 3.11: 335 bestanden, zwei Node-Tests ohne Node übersprungen und lokal bestanden. Syntax-/Desktop-/Mobile-Browserprüfungen einschließlich bestehender Spulensuche, synthetischem Kopieren/Restore/Videos und begrenztem Kamera-Reconnect erfolgreich. 32-MiB-Video mit Python-Allokationspeak unter 4 MiB. Separates NAS-Testarchiv über Containerneustart mit Hash/Metadaten bestätigt.
+- Private Konfiguration, Quellen, Compose, Daten und bisheriges Image doppelt mit Prüfsummen gesichert. Finale konsistente Sicherung bei gestoppter Bridge sowie isolierter verlustfreier Testrestore/Integrität/Referenzen erfolgreich. Ursprünglicher Datenmount, drei Netze, Ports, Inventarmodus und Echtbetrieb erhalten; genau ein Archivmount ergänzt. Kein Schemawechsel.
+- Produktiv Health, Desktop/PWA/Inventar/Geräte-/Speicherseiten, Archiv-/Videoliste, Einstellungen und Assets geprüft; lokaler Vorprüfungsfehler konservativ abgelehnt. Ein echtes JPEG-Kamerabild lesend empfangen, Request beendet, kein Bild gespeichert. Leerlaufabschaltung explizit aktiviert/30 Minuten persistiert, Countdown im bestätigten IDLE beobachtet; Lichtautomatik weiterhin bewusst wählbar und aus. Kein tatsächliches Ausschalten getestet.
+- Sämtliche nativen Bestands-/AMS-/Profil-/Journal-/Kostendaten und bisherige Einstellungen gegenüber finaler Sicherung erhalten. Nur `idle_power_config` und `idle_power_attempt_latch` wie ausdrücklich beauftragt ergänzt. Kein realer Druck-, AMS-, Licht-, Tapo-, Upload- oder Dateilöschtest. Reale FTPS-Rückübertragung und Timelapse-Kopie mit tatsächlicher Aufnahme bleiben getrennt zu prüfen.
+- Tunnel-Client/MCP-Adapter weiterhin beendet und beide MCP-Variablen inaktiv. Kein neuer Port. Rollback vorbereitet, nicht benötigt; Altimage/Quellen/Compose erhalten, aktuelle Daten und neue Archivdateien bei Rückweg niemals überschreiben.
+
+[Bedienung und technische Grenzen](../docs/nas-archive.md) · [Betriebsnachweis](operations.md#nas-archiv-und-geraeteautomatiken-produktiv). Betreiber erlaubt künftig eigenständiges Einschalten über vorhandenen bestätigten Einschaltweg, falls ausgeschalteter Drucker die Arbeit blockiert; keine pauschale Abschalt-/Druck-/AMS-/Löschfreigabe daraus ableiten.
+
+## 2026-11-29 · OctoPrint-Komponentenvergleich (Draft-PR #3)
+- `printer_insights.py`: lesende HMS-/Druckphasen- und MQTT-Diagnose; originalen Code aus AGPL-Projekten nicht übernommen.
+- `idle_power.py`: separate, bestätigte 30-Minuten-Leerlaufabschaltung (Nutzerwahl: aktiviert, Zeit 30), mit Gerätezustandsprüfung, Einmal-Token im isolierten Tapo-Worker, Abbruch bei unsicherem Zustand und ohne automatische Wiederholungen.
+- `auto_light.py` und PWA: optionale Drucklichtautomatik, begrenzter Kamera-Reconnect, mobile/desktop Konfiguration.
+- Neue synthetische Tests. Noch keine NAS-/Hardwareprüfung und kein Deployment; Timelapse/RFID abgelehnt.
+
 [INDEX](INDEX.md) · [Projektstand](PROJECT_STATE.md) · [Pflegeprozess](development.md#pflege-und-handover)
 
 ## 2026-11-29 · GitHub-Dokumentation und vollständiger Quellstand

@@ -31,3 +31,13 @@ Nutzerauftrag Spulenwechsel-UX: kleine Vanilla-JS-Combobox für beide Oberfläch
 ## 2026-11-29 · D11: Bestätigte Profilwahl pro Produkt wiederverwenden
 
 Nutzerwunsch: etwa PETG Metal Gold nach einmaliger manueller Auswahl mit passender Flusskalibrierung wieder laden. Umsetzung speichert pro Filamentprodukt/Drucker/Düse erst nach bestätigtem Transfer und atomarer Bestandsbindung. Neue Farben werden nicht allein anhand gleichen Herstellers zugeordnet. Bestehende `settings` statt neuer Datenbanktabelle, Export/Restore bleiben nutzbar. Expliziter Standard löscht Erinnerung; manuelle Wahl hat Vorrang. Automatische Vorauswahl ersetzt keine Transferbestätigung und keine Slicerprofile.
+
+## 2026-11-29 · D12: Geräteinaktivität und NAS-Archiv
+
+Ausdrücklicher aktueller Nutzerauftrag: alle Optimierungen aus Draft #3 fachlich prüfen, Archiv in vorhandene Speicherverwaltung integrieren und nach erfolgreicher Sicherheitsfreigabe bereitstellen. Inaktivitätsabschaltung aktiviert/30 Minuten (15/30/60), PWA-Nutzung zählt nicht als Geräteaktivität. Fehlende Frischebelege dürfen nie als Leerlauf gelten; produktiven Wechsel bei unbestätigter Hardware-Sicherheit anhalten. Dies ersetzt die Opt-in-Annahme des Drafts für diese Installation.
+
+Archiv separat persistent statt Erweiterung von Inventardatenbank/Previewcache. Kopieren und Originalentfernung bleiben zwei ausdrücklich bestätigte Schritte. Wiederherstellung verwendet neue zufällige Namen statt riskanter Originalüberschreibung, Größen-/SHA-Rücklesen ist Pflicht. Nur tatsächlich geprüfte Videoverzeichnisse freigeben; keine Aufnahme-/Prime-Tower-Steuerung. Ein gemeinsamer Interlock schützt alle eigenen Abschaltpfade während Dateioperationen. Anfänglicher Offline-Blocker wurde nach Einschalten durch den Betreiber und tatsächlicher Leerlauf-/FTPS-Prüfung aufgehoben; keine Prüfungen gelockert.
+
+## 2026-11-29 · D13: Eigenständiges Einschalten bei Betriebsblocker
+
+Ausdrückliche Betreiberfreigabe im aktuellen Auftrag: Falls ein ausgeschalteter Drucker künftige Arbeiten verhindert, den vorhandenen autorisierten Einschaltweg selbstständig verwenden und Ergebnis bestätigen. In dieser Runde schaltete der Betreiber selbst ein. Kein pauschales Off-/Druck-/AMS-/Löschrecht und keine neue App-Autostartfunktion daraus abgeleitet; bestehende Interlocks/Bestätigungen bleiben erhalten.

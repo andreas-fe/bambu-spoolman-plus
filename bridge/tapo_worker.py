@@ -12,8 +12,15 @@ def printer_is_safe():
     # Recheck the live parent state after get_device_info, just before off().
     port = int(os.getenv('WEB_PORT', '7913'))
     from urllib.parse import urlencode
-    query='?'+urlencode({'job_id':os.environ['AUTO_OFF_JOB_ID']}) if os.getenv('AUTO_OFF_JOB_ID') else ''
+    if os.getenv('AUTO_OFF_JOB_ID'):
+        query='?'+urlencode({'job_id':os.environ['AUTO_OFF_JOB_ID']})
+    elif os.getenv('AUTO_OFF_IDLE_TOKEN'):
+        query=''
+    else:
+        query=''
     request = urllib.request.Request(f'http://127.0.0.1:{port}/api/printer/shutdown-status'+query)
+    if os.getenv('AUTO_OFF_IDLE_TOKEN'):
+        request.add_header('X-Idle-Token',os.environ['AUTO_OFF_IDLE_TOKEN'])
     username, password = os.getenv('WEB_USERNAME', ''), os.getenv('WEB_PASSWORD', '')
     if username:
         request.add_header('Authorization', 'Basic ' + base64.b64encode((username+':'+password).encode()).decode())

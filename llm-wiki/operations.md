@@ -12,6 +12,20 @@ Codequellen: [Dockerfile](../bridge/Dockerfile), [Compose](../docker-compose.yml
 - Nach Restore zuerst Backend, DRY_RUN, offene/unklare Aufträge, Zuordnungen und Abschaltautomatik prüfen. Unklare externe Buchungen oder Schaltversuche nicht einfach erneut auslösen.
 - Proxy/TLS ist optional über [Proxy-Beispiel](../docker-compose.proxy.example.yml); ein bestehendes Netz und Zugangsregeln müssen passen. PWA-Installation/Push benötigen passenden sicheren Browserkontext. Keine öffentliche Freigabe durch Wiki-Auftrag.
 
+## NAS-Archiv und Geraeteautomatiken produktiv
+
+2026-11-29: `bambu-spoolman-plus:nas-archive-20261129` aus vollständigem `bridge/` bereitgestellt, alle Dateien per SHA-256 bestätigt; Quellcode `c292a34`. Alter produktiver Stand `profile-memory-20261129` mit privater Konfiguration, Quellen, Compose und Daten geschützt gesichert. Prüfsummen, zweite lokale Kopie, finale gestoppte SQLite-Sicherung und isolierter verlustfreier Testrestore/Integrität/Referenzen erfolgreich. Synthetische Tests ohne produktive Datenmounts. Separates NAS-Testarchiv einschließlich Persistenz nach Neustart geprüft.
+
+Anfangs A1 offline; Betreiber schaltete ein. Vor Wechsel frischer verbundener IDLE, keine offenen/aktiven Jobs, keine aktive Abschaltautomatik oder Datei-/Kameraverbindung. Positiv gemeldete Heizsollwerte 0, AMS/RFID unaktiv und keine Sonderphase lesend bestätigt. Der begrenzte Diagnoseclient wurde beendet. Reale FTPS-Verzeichnisse `/timelapse` und `/recorder` vorhanden; nur `/timelapse` freigegeben, aktuell keine passenden Videos.
+
+Bestehender Datenmount, drei Netze, Ports, internes Inventar und Echtbetrieb erhalten; genau ein gesonderter Archiv-Bind-Mount ergänzt, privater Hostpfad aus vorhandener NAS-Umgebung abgeleitet. Keine geheimen Pfade/Umgebungswerte im Wiki. Produktiver Archivindex wurde geöffnet, Status/freier Speicher und leere Archiv-/Videoliste geprüft. Health, Desktop/PWA/Inventar/Geräte-/Speicherseiten, Assets, Einstellungen und lokale Vorprüfung erfolgreich. Ein echtes JPEG-Bild rein lesend empfangen und Stream geschlossen, ohne Aufnahme/Speicherung oder Lichtbefehl.
+
+Inaktivität explizit aktiviert/30 Minuten persistiert, Countdown bei IDLE beobachtet; kein tatsächliches Ausschalten ausgelöst. Lichtautomatik bleibt aus/konfigurierbar. Sämtliche nativen Bestands-, Zuordnungs-, Profil-Erinnerungs-, Journal- und Kostendaten sowie vorherige Einstellungen erhalten; ausschließlich autorisierte Idle-Konfiguration und Fehlversuchslatch ergänzt. Tunnel/MCP weiter beendet, aktive MCP-Variablen fehlen. Kein echter Druck-, AMS-, Licht-, Tapo-, Upload- oder produktiver Dateilöschtest.
+
+Rollback vorbereitet und nicht benötigt: bisheriges Image/Quellen sowie private Compose-/Umgebungskonfiguration wieder einsetzen; aktuelle Inventar- und Archivdaten niemals durch alte Kopien überschreiben. Archivindex und Originalbytes auch bei Rückkehr zum alten Image erhalten. Künftige Archivbackups bei ruhenden Transferjobs/gestoppter Bridge konsistent erstellen; nur Inventarexport ist kein Archivbackup. [Bedienung, Tests und Grenzen](../docs/nas-archive.md).
+
+Betreiberfreigabe: Falls ein ausgeschalteter Drucker künftige Arbeiten blockiert, darf der Betriebsagent den vorhandenen bestätigten Einschaltweg selbstständig verwenden. In diesem Auftrag schaltete der Betreiber selbst ein. Daraus folgt keine generelle Freigabe für Abschalten, Drucken, AMS-Wechsel oder produktive Dateilöschungen.
+
 ## Bereitstellung der Flussprofil-Erinnerung
 
 Hauptcontainer `bambu-spoolman-plus:profile-memory-20261129` läuft gesund. Vollständiges lokales `bridge/` aus dem erhaltenen Arbeitsbaum übernommen und alle Dateien im laufenden Image per SHA-256 bestätigt. Bisheriger Spulenwechsel-UX-Stand als Rückweg gesichert; kein Staging/Commit, kein Schemawechsel.

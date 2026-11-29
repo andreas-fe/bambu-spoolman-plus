@@ -106,7 +106,15 @@ class TapoSwitch:
             result['observed_at'] = time.time()
         return result
 
-    def run(self, action=None, guard=None, expected_job_id=None):
+    def run(self, action=None, guard=None, expected_job_id=None, expected_idle_token=None):
+        from .operation_gate import io_gate
+        if action is not None and not io_gate.enter('power'):
+            raise ShutdownBlocked('Dateiübertragung oder Steckdosenaktion läuft.')
+        try:return self._run(action,guard,expected_job_id,expected_idle_token)
+        finally:
+            if action is not None:io_gate.leave('power')
+
+    def _run(self, action=None, guard=None, expected_job_id=None, expected_idle_token=None):
         if action is False and (guard is None or not guard()):
             raise ShutdownBlocked('Abschalten wegen Druckerstatus gesperrt.')
         # Rust extensions can abort the interpreter on incompatible device data.
@@ -114,6 +122,8 @@ class TapoSwitch:
         worker_env=None
         if expected_job_id:
             worker_env=dict(os.environ,AUTO_OFF_JOB_ID=expected_job_id)
+        elif expected_idle_token:
+            worker_env=dict(os.environ,AUTO_OFF_IDLE_TOKEN=expected_idle_token)
         result = subprocess.run([sys.executable, '-m', 'bridge.tapo_worker'],
                                 input=json.dumps({'action': action}), capture_output=True,
                                 text=True, timeout=25, check=False,env=worker_env)
@@ -135,7 +145,7 @@ def safe_to_power_off(printer):
     return printer.get('state') in ('IDLE', 'FINISH') and 0 <= time.time() - printer.get('state_seen_at', 0) <= 30
 
 
-def register_devices(app, host, access_code, printer, light_control=None, refresh_printer=None, shutdown_job_guard=None):
+def register_devices(app, host, access_code, printer, light_control=None, refresh_printer=None, shutdown_job_guard=None, shutdown_idle_guard=None, shutdown_safety=None):
     bp = Blueprint('devices', __name__)
     camera_lock, switch_lock = threading.Lock(), threading.Lock()
     switch = TapoSwitch()
@@ -153,7 +163,7 @@ def register_devices(app, host, access_code, printer, light_control=None, refres
 
     def confirmed_idle():
         try:
-            return bool(refresh_printer and refresh_printer()) and safe_to_power_off(printer)
+            return bool(refresh_printer and refresh_printer()) and safe_to_power_off(printer) and (shutdown_safety is None or shutdown_safety())
         except Exception:
             return False
 
@@ -162,8 +172,13 @@ def register_devices(app, host, access_code, printer, light_control=None, refres
         # The isolated switch process rechecks immediately before off().
         safe = confirmed_idle()
         job_id=request.args.get('job_id')
-        if job_id:
+        idle_token=request.headers.get('X-Idle-Token')
+        if job_id and idle_token:
+            safe=False
+        elif job_id:
             safe=safe and bool(shutdown_job_guard and shutdown_job_guard(job_id))
+        elif idle_token:
+            safe=safe and bool(shutdown_idle_guard and shutdown_idle_guard(idle_token))
         return jsonify(safe=safe, state=printer.get('state'), state_seen_at=printer.get('state_seen_at'))
 
     @bp.post('/devices/light')
@@ -257,15 +272,15 @@ def register_devices(app, host, access_code, printer, light_control=None, refres
 
 
 CAMERA_PAGE = r'''
+<script src="/pwa/camera-stream.js"></script>
 <div class="page-heading"><div><div class="eyebrow">Dein Drucker</div><h1>Kamera</h1><p>Livebild und Druckerlicht an einem Platz.</p></div><span class="badge" id="camera-badge">Geschlossen</span></div>
 <section class="panel"><div class="camera-toolbar"><div class="control-group"><button onclick="startCamera()">Livebild öffnen</button><button class="secondary" onclick="stopCamera()">Livebild schließen</button></div><div class="control-group" data-control="light"><button class="secondary" onclick="light('on')">Licht einschalten</button><button class="quiet" onclick="light('off')">Licht ausschalten</button></div></div><p id="light-status" class="device-status" role="status"></p><p id="camera-status" class="device-status" role="status">Die Kamera verbindet sich erst beim Öffnen. Beim Verlassen wird die Verbindung beendet.</p><img id="camera" class="camera-image" hidden alt="Livebild des Druckers"></section>
 <script>
 const img=document.getElementById('camera'),cameraStatus=document.getElementById('camera-status'),cameraBadge=document.getElementById('camera-badge');
-function startCamera(){if(!img.hidden)return;cameraStatus.textContent='Kamera wird verbunden …';cameraBadge.textContent='Livebild';img.hidden=false;img.src='/devices/camera?t='+Date.now()}
-function stopCamera(){img.hidden=true;img.removeAttribute('src');cameraStatus.textContent='Livebild geschlossen.';cameraBadge.textContent='Geschlossen'}
-img.onerror=()=>{if(!img.hidden){img.hidden=true;img.removeAttribute('src');cameraStatus.textContent='Kamera nicht erreichbar. Prüfe Drucker und LAN-Livebild und öffne die Ansicht erneut.';cameraBadge.textContent='Nicht erreichbar'}};
-img.onload=()=>{if(!img.hidden)cameraStatus.textContent='Livebild verbunden.'};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCamera()});window.addEventListener('pagehide',stopCamera);
+const desktopCamera=new BambuCamera(img,text=>{cameraStatus.textContent=text;cameraBadge.textContent=desktopCamera.active?'Livebild':'Geschlossen'});
+function startCamera(){desktopCamera.start()}
+function stopCamera(){desktopCamera.stop()}
+window.addEventListener('pagehide',stopCamera);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCamera()});
 async function light(action){const buttons=[...document.querySelectorAll('[data-control="light"] button')],status=document.getElementById('light-status');if(buttons.some(b=>b.disabled))return;buttons.forEach(b=>b.disabled=true);status.textContent='Lichtbefehl wird gesendet …';try{const r=await fetch('/devices/light',{method:'POST',body:new URLSearchParams({action,csrf_token:{{token|tojson}}})});const data=await r.json();status.textContent=data.error||data.message}catch(error){status.textContent='Lichtsteuerung nicht erreichbar.'}finally{buttons.forEach(b=>b.disabled=false)}}
 </script>
 '''

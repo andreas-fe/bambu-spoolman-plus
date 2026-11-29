@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2026-11-29 · NAS-Archiv und korrigierte Betriebsoptimierungen produktiv
+
+Draft #3 nach Quell-/Produktivabgleich integriert und sicherheitsrelevante Punkte korrigiert: HMS-Bitfelder/Module, MQTT-Reconnect-Frische, tatsächlicher MJPEG-Reader für Desktop/PWA, manuelle Lichtpriorität, positive Inaktivitätsbelege und persistente Fehlversuchssperre. Gemeinsamer Transfer-/Schaltinterlock für alle eigenen Abschaltpfade. Separates NAS-Archiv mit persistenten Jobs, Streaming/Hashkontrolle, zweistufigem Move, eindeutiger Restore-Datei und vollständigem Rücklesen, Video-/Download-/MP4-Range-Unterstützung sowie Desktop/PWA-Oberfläche.
+
+337 lokale Tests, isolierte NAS- und synthetische Browser-/Mountprüfungen; genaue Ergebnisse und Grenzen in [NAS-Archiv](docs/nas-archive.md). Produktiv als `bambu-spoolman-plus:nas-archive-20261129` gesund. A1/FTPS/Timelapse-Verzeichnis/Archivmount und ein Kamerabild lesend geprüft; Inaktivität aktiviert/30 Minuten. Daten erhalten, Altimage/Rückweg gesichert. Keine Hardware-Schreibaktion oder echte Upload-/Off-/Löschprüfung.
+
 ## 2026-11-29 · Vollständiger Produktivstand und Dokumentation veröffentlicht
 
 Öffentliche Dokumentation zu Desktop/PWA, visueller Spulensuche und gemerkter Flusskalibrierung aktualisiert. Neue ausführliche Funktions-/Betriebsübersicht, aktualisierte Bedienung/Architektur/Prüfgrenzen und synthetische Screenshots. Vollständiger bereits produktiver Quellstand inklusive bisher noch fehlender Module und Tests; 300 lokale Tests bestanden. Private Daten und Konfigurationen nicht veröffentlicht. [Aktueller Stand](docs/current-state.md).

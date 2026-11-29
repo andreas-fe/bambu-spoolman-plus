@@ -1,10 +1,12 @@
 # Aktueller Funktions- und Betriebsstand
 
+**Aktuelle Erweiterung:** [NAS-Archiv und Betriebsoptimierungen](nas-archive.md) sind als `nas-archive-20261129` produktiv. 337 lokale Tests; isolierter NAS-Testlauf, Archivmount, Daten und verbundener A1 im Leerlauf bestätigt.
+
 Stand: **29. November 2026**. Diese Übersicht beschreibt den veröffentlichten Quellstand und die getrennt davon geprüfte Referenzinstallation. Historische Prüfberichte bleiben als solche gekennzeichnet. Individuelle Geräteadressen, Zugangsdaten und Bestandsdaten sind nicht Teil des Repositories.
 
 ## Zusammenfassung
 
-Die Anwendung läuft lokal als Docker-Bridge mit Desktop-Weboberfläche und eigenständiger mobiler PWA unter `/pwa/`. Auf dem Referenz-NAS ist `bambu-spoolman-plus:profile-memory-20261129` gesund; der vollständige Bridge-Quellstand wurde beim Deployment per SHA-256 bestätigt. Der Drucker war bei der Abschlussprüfung per MQTT verbunden und `IDLE`. Das ist ein Nachweis zum Prüfzeitpunkt, keine dauerhafte Livezustandsanzeige.
+Die Anwendung läuft lokal als Docker-Bridge mit Desktop-Weboberfläche und eigenständiger mobiler PWA unter `/pwa/`. Auf dem Referenz-NAS ist `bambu-spoolman-plus:nas-archive-20261129` gesund; der vollständige Bridge-Quellstand wurde beim Deployment per SHA-256 bestätigt. Der Drucker war bei der Abschlussprüfung per MQTT verbunden und `IDLE`. Das ist ein Nachweis zum Prüfzeitpunkt, keine dauerhafte Livezustandsanzeige.
 
 Die letzte Erweiterung verbessert den manuellen Spulenwechsel und merkt erfolgreich übertragene Flusskalibrierungen. Die vorherige ChatGPT-/MCP-Anbindung ist zurückgebaut. Tunnel-Client und MCP-Adapter sind beendet, frühere Assistenzrouten fehlen. RFID/QR, Firmwaremodifikationen und zusätzliche Hardware gehören nicht zum Funktionsumfang.
 
@@ -40,14 +42,14 @@ Gespeichert wird eine Zuordnung zu einer realen **Flusskalibrierung**, kein voll
 
 | Prüfung | Ergebnis und Reichweite |
 |---|---|
-| Python-Suite | **300 Tests lokal bestanden**, Python 3.11, temporäre Datenbanken und simulierte Geräte |
+| Python-Suite | **337 Tests lokal bestanden**, Python 3.14.10, temporäre Datenbanken und simulierte Geräte |
 | Neue Speicherlogik | Persistenz, Produkt-/Drucker-/Düsenabgrenzung, geänderte/gelöschte Profile, fehlgeschlagenes Rücklesen ohne Lernen, manuelles Ersetzen, Standard-Löschung getestet |
 | Browser | Chromium bei 1440×1000 und 390×844: Suche, Farbvarianten, Tastatur/Enter/Escape, andere Belegung, automatische Profilvorauswahl, manuelle Übersteuerung und kein horizontaler Überlauf |
 | Isolierter NAS-Kandidat | Migration, verlustfreier nativer Testrestore, Integrität/Referenzen, Desktop/PWA, lokale signierte 3MF-Vorprüfung und synthetischer Positivfall bestanden |
 | Produktive Lesekontrollen | Health, Desktop/PWA, neue Auswahl-/Profilintegration, Inventar, Speicherseiten, unveränderte native Daten; verbundener Drucker in IDLE |
 | Rückbauprüfung | Keine laufenden Tunnel-/Adapterprozesse oder MCP-Adaptercontainer; beide MCP-Variablen nicht aktiv, frühere Assistenzrouten 404 |
 
-Die aktuelle komplette Python-Suite wurde in dieser Runde **nicht im NAS-Container** ausgeführt. Ältere Berichte über 270 NAS-Tests sind historische Prüfstände. Browserbreite ersetzt keinen echten Smartphone-Test: Bildschirmtastatur, Screenreader sowie ein neuer echter AMS-Wechsel mit gemerktem Profil bleiben offen. Die neue Memory-Funktion wurde beim Deployment nicht durch einen produktiven Schreibtest angelernt. MQTT-Status ist lesend bestätigt; ein neuer FTPS-Hardwaretest war kein Teil der letzten Erweiterung.
+Die aktuelle Suite wurde zusätzlich im isolierten Python-3.11-NAS-Testimage ausgeführt: **335 bestanden, zwei Node-Tests mangels Node übersprungen**; beide lokal bestanden. Ältere Berichte über 270 NAS-Tests sind historische Prüfstände. Browserbreite ersetzt keinen echten Smartphone-Test: Bildschirmtastatur, Screenreader sowie ein neuer echter AMS-Wechsel mit gemerktem Profil bleiben offen. Die neue Memory-Funktion wurde beim Deployment nicht durch einen produktiven Schreibtest angelernt. MQTT-Status ist lesend bestätigt; ein neuer FTPS-Hardwaretest war kein Teil der letzten Erweiterung.
 
 ## Betrieb, Sicherung und Rückweg
 

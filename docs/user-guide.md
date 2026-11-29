@@ -488,3 +488,13 @@ Alte Bildcacheeinträge werden durch eine neue Bildauswahl-Version ersetzt; die 
 Dunkle Filamentfarben werden im 3D-Betrachter für sichtbare Formdetails aufgehellt und durch ergänzende Beleuchtung unterstützt. Ein Hinweis benennt diese Darstellung. Die gespeicherten Filamentfarben und Druckdaten werden dadurch nicht geändert. Die Standardansicht blickt etwas stärker von oben in das Modell; zusätzlich steht „Oben“ bereit. Verdeckte Innenbereiche lassen sich durch Drehen oder mit dem Schichtregler untersuchen.
 
 „Schließen“ steht in Bild-/3D-Vorschau und Dateidialog einheitlich unten rechts. Der Fußbereich bleibt beim Scrollen erreichbar; Escape funktioniert weiterhin und bricht noch laufende Hintergrundarbeit wie bisher ab.
+
+## NAS-Archiv und neue Geräteautomatiken
+
+Die neue Version ist als `nas-archive-20261129` produktiv bereitgestellt. A1, FTPS, Archivmount und Kamerabild wurden lesend geprüft. Die Inaktivitätsabschaltung ist aktiviert/30 Minuten; Lichtautomatik bleibt bewusst wählbar und aus. Echte Restore-/Video-/Licht-/Off-Zyklen sind kein Bestandteil der automatisierten Abnahme.
+
+Im Druckerspeicher eine Datei auswählen und ins NAS-Archiv kopieren oder zum Verschieben vormerken. Verschieben bedeutet zunächst verifiziert kopieren; anschließend das Original separat am Archiveintrag ausdrücklich entfernen. Unter NAS-Archiv sind Druckdateien und Timelapse getrennt durchsuchbar/sortierbar. Wiederherstellung verlangt bewusste Zielwahl, verwendet einen neuen eindeutigen Dateinamen und prüft vollständige Rücklesedaten; kein automatischer Druckstart. Videos werden unverändert archiviert, MP4 nach Browser-/Codec-Unterstützung abgespielt, AVI heruntergeladen. Reale Videopfade erst nach Geräteprüfung freigeben.
+
+Druckerdiagnose zeigt HMS-Code/Komponente/Schweregrad/Bambu-Link, Druckphase und MQTT-Frische. Kamera-Reconnect ist begrenzt und endet mit manuellem Schließen/Seitenwechsel. Lichtautomatik ist bewusst wählbar; manuelle Bedienung hat Vorrang. Die gewünschte neue Geräte-Inaktivitätsabschaltung ist 30 Minuten (15/30/60), unabhängig von PWA-Bedienung. Sie verlangt frisches echtes IDLE ohne Druck, Heizen, Kalibrierung, AMS-Aktion, offene Jobs oder aktive Dateiübertragung. Fehlende/unbekannte Meldungen sperren; nach Neustart wird neu gezählt. Die bestehende jobbezogene Abschaltung bleibt separat. Ein unbestätigter Leerlauf-Schaltversuch verlangt Zustandsprüfung und bewusstes erneutes Speichern.
+
+[Ausführlicher Ablauf, Konfiguration, Abbruch-/Neustart-/Rollbackregeln und aktuelle Prüfgrenzen](nas-archive.md). Es werden weder Timelapse-Bewegungen noch Kalibrierungen oder Firmwareänderungen ausgelöst.

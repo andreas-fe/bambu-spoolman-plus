@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from pathlib import PurePosixPath
 from flask import jsonify,request,session,Response,url_for
 from itsdangerous import URLSafeTimedSerializer,BadSignature
+from .operation_gate import FileLock
 from .ui import render_ui
 from .preview_cache import PreviewCache
 from .archive_preview import streamed_thumbnail
@@ -49,7 +50,7 @@ def parse_listing(lines,folder):
 
 
 class Storage:
-    def __init__(self,factory):self.factory=factory;self.lock=threading.Lock()
+    def __init__(self,factory):self.factory=factory;self.lock=FileLock()
     @contextmanager
     def connection(self):
         ftp=self.factory()
@@ -101,6 +102,11 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
     from .storage_rename import register_rename
     history_names=register_rename(app,storage,decode,cache,refresh_idle,blocked,log)
     clear_inspections=register_actions(app,storage,decode,cache,refresh_idle,blocked,handlers,history_names,read_state)
+    import os
+    from .nas_archive import Archive, register_archive
+    storage.archive=Archive(os.getenv('NAS_ARCHIVE_DIR'),storage,refresh_idle,blocked,
+        video_folders=os.getenv('NAS_ARCHIVE_VIDEO_FOLDERS','').split(','))
+    register_archive(app,storage.archive,decode,signer)
     def matching_cached_image(entry):
         hit=cache.get(entry)
         if hit:return hit
@@ -229,3 +235,5 @@ document.addEventListener('DOMContentLoaded',loadFiles);
 
 from .storage_ui import EXTRA
 PAGE += EXTRA
+from .nas_archive_ui import ARCHIVE_PANEL
+PAGE += ARCHIVE_PANEL

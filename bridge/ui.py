@@ -204,6 +204,30 @@ def render_ui(template, *, active, title, **context):
 
 SETTINGS_PAGE = '''<div class="page-heading"><div><div class="eyebrow">Deine Einstellungen</div><h1>Betrieb & Zuordnung</h1><p>Lege fest, wie Verbräuche gebucht und Spulen zugeordnet werden.</p></div><span class="badge {{'good' if not dry_run else ''}}">{{'Simulation' if dry_run else 'Echtbetrieb'}}</span></div>{% if saved %}<div class="notice success" role="status">Einstellungen gespeichert.</div>{% endif %}<section class="panel settings-width"><h2>Verbrauchserfassung</h2><form method="post"><input type="hidden" name="csrf_token" value="{{token}}"><label class="setting"><input type="checkbox" name="dry_run" role="switch" {% if dry_run %}checked{% endif %}><span><strong>Verbräuche nur simulieren</strong><small>Bei aktiver Simulation bleibt der Bestand unverändert. Bereits simulierte Drucke werden später nicht nachgebucht.</small></span></label><label class="setting"><input type="checkbox" name="auto_match" role="switch" {% if auto_match %}checked{% endif %}><span><strong>Passende Spulen automatisch finden</strong><small>Farbe und Material helfen dabei, die Spule einem Druck zuzuordnen. Die AMS-Zuordnung kannst du auf der Übersicht anpassen.</small></span></label><label class="setting"><input type="checkbox" name="flow_allowance" role="switch" {% if flow_allowance %}checked{% endif %}><span><strong>Flusskontrolle berücksichtigen · 2 g je Farbe</strong><small>Pauschaler Zusatzverbrauch als Schätzung im Journal. Gilt für neu erkannte Druckaufträge; während eines Drucks bleibt dessen Einstellung erhalten. Die Option startet keine Kalibrierung am Drucker. Nur aktivieren, wenn dieser Verbrauch zusätzlich anfällt.</small></span></label><label class="setting"><span><strong>Wann den Flusszuschlag buchen?</strong><select name="flow_mode"><option value="always" {% if flow_mode!='observed' %}selected{% endif %}>Pauschal bei jedem Druck mit aktivierter Option</option><option value="observed" {% if flow_mode=='observed' %}selected{% endif %}>Nur bei gemeldeter Flusskontrolle (Stufe 8)</option></select><small>Fehlende Meldung bedeutet unbekannt. Im zweiten Modus wird dann kein Zuschlag gebucht. Gilt für neue Aufträge.</small></span></label><div class="form-actions"><button>Einstellungen speichern</button></div></form></section>'''
 
+SETTINGS_PAGE += '''
+<section class="panel settings-width">
+<h2>Automatisch nach Inaktivität ausschalten</h2>
+<p>Unabhängig von einem Druckauftrag. Gezählt wird nur bestätigter Geräte-Leerlauf. Keine Abschaltung während Druck, Aufheizen, erkannten AMS-Aktionen oder unklarer Verbindung. Bei einem Fehler bleibt Tapo eingeschaltet.</p>
+<form method="post" action="/settings/idle-power-off">
+<input type="hidden" name="csrf_token" value="{{token}}">
+<label class="setting"><input type="checkbox" name="enabled" {% if idle_power.enabled %}checked{% endif %}><span><strong>Leerlaufabschaltung aktivieren</strong><small>30 Minuten voreingestellt. Bedienung der PWA allein setzt die Geräte-Leerlaufzeit nicht zurück.</small></span></label>
+<label>Nach bestätigtem Leerlauf<select name="minutes">
+{% for minutes in (15,30,60) %}<option value="{{minutes}}" {% if idle_power.minutes==minutes %}selected{% endif %}>{{minutes}} Minuten</option>{% endfor %}
+</select></label>
+<p class="muted small" role="status">{{idle_power.message}}</p>
+<button>Einstellung speichern</button>
+</form>
+</section>
+<section class="panel settings-width">
+<h2>Lichtautomatik</h2>
+<p>Optional zum Druckbeginn einschalten und kurz nach Druckende ausschalten. Ein manueller Lichtbefehl hat Vorrang bis zum nächsten Druck.</p>
+<form method="post" action="/settings/auto-light">
+<input type="hidden" name="csrf_token" value="{{token}}">
+<label class="setting"><input type="checkbox" name="enabled" {% if auto_light.enabled %}checked{% endif %}><span><strong>Licht automatisch steuern</strong></span></label>
+<button>Einstellung speichern</button>
+</form>
+</section>
+'''
 
 
 def render_form_error(message):

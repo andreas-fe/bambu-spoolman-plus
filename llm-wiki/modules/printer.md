@@ -18,3 +18,13 @@ Deploymentprüfung 2026-11-25: 301 lokale Tests, isolierter NAS-Kandidat mit ver
 
 
 Produktiver Rückbau 2026-11-28: vollständiger lokaler Bridge-Stand als `bambu-spoolman-plus:local-only-20261128` auf NAS bereitgestellt und per SHA-256 bestätigt. Gemeinsame lokale 3MF-Vorprüfung, Desktop/PWA, MQTT-/FTPS-Optimierungen und lokale Tapo-Steuerung erhalten; Assistenzrouten fehlen. Hauptcontainer gesund, Tunnel-Client und MCP-Adapter beendet, aktive MCP-Variablen entfernt. 295 lokale Tests erneut bestanden, isolierter NAS-Testrestore und künstlicher Vorprüfungs-Cachefall erfolgreich; produktive Seiten und native Daten geprüft. Drucker offline: echte MQTT-/FTPS-Verbindung nicht bestätigt, keine Geräteaktionen. [Aktueller Betriebsnachweis](../operations.md#rückbau-der-chatgpt-anbindung).
+
+## OctoPrint-Quellvergleich · Draft 2026-11-29
+
+Neues eigenständiges Lesemodul [printer_insights](../../bridge/printer_insights.py): `STAGE_NAMES` für bereits erfassten `stg_cur`, vorsichtige HMS-Kodierung und Link zur Bambu-Diagnose (keine ungeprüften Fehlerursachen behaupten), `MQTTDiagnostics` mit Verbindung/Report/Reconnect. [PrinterTelemetry](../../bridge/printer_telemetry.py) ergänzt Temperaturwerte und deltafeste Fehler/Phasen. [Bridge](../../bridge/bridge.py) stellt die Informationen über `/api/status` bereit. Vergleichscode: OctoPrint-BambuConnector / BambuBoard mit BPM, aber keine AGPL-Codeübernahme, kein OctoPrint-Backend. Entwurf ungetestet am A1, nicht deployt.
+
+## Produktive Erweiterung vom 29. November 2026
+
+HMS aus `printer_insights` korrekt nach Modul/Schweregrad interpretiert (Bambu-Studio-Quelle); Phasen und MQTT-Diagnose deltafest. Reconnect verwirft Frischebelege, reine Befehlsantworten bestätigen keinen Leerlauf. Druckphase 0 ist Drucken, unbekannte Werte neutral. Keine neue permanente MQTT-Verbindung.
+
+337 lokale Python-Tests und synthetische Browserprüfungen; NAS-Testimage separat geprüft. `bambu-spoolman-plus:nas-archive-20261129` produktiv gesund, A1 frisch IDLE/verbunden, Archivmount und Videoliste geprüft. Inaktivität aktiviert/30 Minuten, Lichtautomatik aus/konfigurierbar. Ein echtes Kamerabild lesend bestätigt; keine Geräte-Schreibtests. [Betrieb und genaue Grenzen](../../docs/nas-archive.md).
