@@ -3,6 +3,8 @@
 No inventory database access. No automatic delete, retry, resume or print start.
 """
 import hashlib
+import ftplib
+import ssl
 from contextlib import contextmanager, nullcontext
 import json
 import os
@@ -167,7 +169,7 @@ class Archive:
         self.check_root()
         if job['action'] not in ('delete_archive','deduplicate') and not self.idle():raise ValueError('Frischer Leerlauf oder Auftragsfreigabe fehlt. Transfer gestoppt.')
 
-    def start(self, action, entry=None, key=None, folder='/cache'):
+    def start(self, action, entry=None, key=None, folder='/'):
         if not self.status()['available']:raise ValueError('NAS-Archiv nicht verfügbar.')
         if action not in ('copy','move','restore','remove','delete_archive'):raise ValueError('Ungültige Archivaktion.')
         if folder not in ('/','/cache','/model'):raise ValueError('Nicht erlaubtes Zielverzeichnis.')
@@ -181,7 +183,7 @@ class Archive:
             self.storage.lock.release();raise
         return dict(job)
 
-    def start_batch(self, action, items, folder='/cache'):
+    def start_batch(self, action, items, folder='/'):
         if action not in ('copy','move','remove','restore','delete_archive') or not 1<=len(items)<=50:
             raise ValueError('Bitte 1 bis 50 Dateien auswählen.')
         if folder not in ('/','/cache','/model'):raise ValueError('Nicht erlaubtes Zielverzeichnis.')
@@ -213,7 +215,7 @@ class Archive:
         except BaseException:self.storage.lock.release();self.events.pop(job['id'],None);raise
         return dict(job)
 
-    def run_batch(self, job, items, entries, folder='/cache'):
+    def run_batch(self, job, items, entries, folder='/'):
         results=[];completed_bytes=0
         try:
             self.check(job)
@@ -410,24 +412,40 @@ class Archive:
                             now=time.monotonic();size+=len(data)
                             if now-last_check>3:self.check(job);last_check=now
                             if now-last_progress>.5:self.update(job,bytes=size);last_progress=now
-                        ftp.storbinary('STOR '+remote_temp,source,blocksize=CHUNK,callback=progress)
-                    self.update(job,bytes=size,phase='Upload vollständig zurücklesen')
-                    if self.remote_hash(ftp,remote_temp,job)!=(archived['size'],archived['sha256']):raise ValueError('Upload nicht verifiziert; kein Erfolg.')
-                    self.check(job)
-                    if any(r['name'].casefold()==restored.casefold() for r in self.storage.listing(ftp,folder)):raise ValueError('Zieldatei inzwischen vorhanden; Upload nicht veröffentlicht.')
-                    self.update(job,phase='Verifizierten Upload veröffentlichen')
-                    ftp.rename(remote_temp,target);remote_temp=None
-                    row=next((r for r in self.storage.listing(ftp,folder) if r['path']==target),None)
-                    if not row or row['size']!=archived['size'] or self.remote_hash(ftp,target,job)!=(archived['size'],archived['sha256']):
-                        raise ValueError('Veröffentlichte Datei nicht bestätigt. Druckerliste prüfen; keine automatische Wiederholung.')
-                    with self.db() as db:db.execute('INSERT OR REPLACE INTO printer_copies VALUES (?,?,?,?)',(key,target,json.dumps(row),time.time()))
-                    self.update(job,result=target,phase='Wiederhergestellt mit eindeutigem Archivnamen. Geslicte Datei: AMS, Material und Druckerprofil vor Druckstart prüfen.')
+                        try:ftp.storbinary('STOR '+remote_temp,source,blocksize=CHUNK,callback=progress)
+                        except ssl.SSLError as exc:
+                            # Some embedded FTPS peers omit TLS close_notify after
+                            # receiving all bytes. Never resend: a fresh full read
+                            # must resolve that uncertainty before publication.
+                            if size!=archived['size'] or not (isinstance(exc,ssl.SSLEOFError) or getattr(exc,'reason','') in ('UNEXPECTED_EOF_WHILE_READING','APPLICATION_DATA_AFTER_CLOSE_NOTIFY')):raise
+                            self.update(job,bytes=size,phase='TLS-Abschluss unklar; Upload ohne Wiederholung vollständig prüfen')
+                    ftp.close()
+                    with self.storage.connection() as verified_ftp:
+                        ftp=verified_ftp
+                        self.update(job,bytes=size,phase='Upload vollständig zurücklesen')
+                        if self.remote_hash(ftp,remote_temp,job)!=(archived['size'],archived['sha256']):raise ValueError('Upload nicht verifiziert; kein Erfolg.')
+                        self.check(job)
+                        if any(r['name'].casefold()==restored.casefold() for r in self.storage.listing(ftp,folder)):raise ValueError('Zieldatei inzwischen vorhanden; Upload nicht veröffentlicht.')
+                        self.update(job,phase='Verifizierten Upload veröffentlichen')
+                        ftp.rename(remote_temp,target);remote_temp=None
+                        row=next((r for r in self.storage.listing(ftp,folder) if r['path']==target),None)
+                        if not row or row['size']!=archived['size'] or self.remote_hash(ftp,target,job)!=(archived['size'],archived['sha256']):
+                            raise ValueError('Veröffentlichte Datei nicht bestätigt. Druckerliste prüfen; keine automatische Wiederholung.')
+                        with self.db() as db:db.execute('INSERT OR REPLACE INTO printer_copies VALUES (?,?,?,?)',(key,target,json.dumps(row),time.time()))
+                        self.update(job,result=target,phase='Wiederhergestellt mit eindeutigem Archivnamen. Geslicte Datei: AMS, Material und Druckerprofil vor Druckstart prüfen.')
             self.update(job,state='completed')
         except InterruptedError:
             try:self.update(job,state='cancelled',error='Abgebrochen; kein automatisches Entfernen des Originals.')
             except (OSError,ValueError,sqlite3.Error):pass
         except Exception as exc:
             message=str(exc) if isinstance(exc,ValueError) else 'Transfer nicht bestätigt. Verbindung, Berechtigungen und Speicher prüfen; keine automatische Wiederholung.'
+            if isinstance(exc,ftplib.Error):
+                code=str(exc)[:3];code=code if code.isdigit() else 'unbekannt'
+                message='FTPS-Fehler '+code+' während '+job.get('phase','Transfer')+'. Ergebnis vor erneutem Versuch prüfen.'
+            elif isinstance(exc,ssl.SSLError):
+                message='FTPS-TLS-Verbindung abgebrochen ('+type(exc).__name__+', '+re.sub('[^A-Z0-9_]','',str(getattr(exc,'reason','UNBEKANNT')))[:60]+'). Phase: '+job.get('phase','Transfer')+'. Kein Erfolg bestätigt.'
+            elif isinstance(exc,OSError):
+                message='FTPS-/Dateizugriff fehlgeschlagen ('+type(exc).__name__+', errno '+str(exc.errno)+'). Phase: '+job.get('phase','Transfer')+'. Kein Erfolg bestätigt.'
             try:self.update(job,state='failed',error=message)
             except (OSError,ValueError,sqlite3.Error):pass
         finally:
@@ -508,8 +526,8 @@ def register_archive(app, archive, decode, signer, preview_url=lambda entry:None
                 # selected source even when content deduplication reused an ID.
                 job=archive.start_remove_sources(ids,entries)
             elif action in ('remove','restore','delete_archive') and request.form.getlist('ids'):
-                job=archive.start_batch(action,request.form.getlist('ids'),folder=request.form.get('folder','/cache'))
-            else:job=archive.start(action,key=request.form.get('id'),folder=request.form.get('folder','/cache'))
+                job=archive.start_batch(action,request.form.getlist('ids'),folder=request.form.get('folder','/'))
+            else:job=archive.start(action,key=request.form.get('id'),folder=request.form.get('folder','/'))
             return jsonify(job=job),202
         except Exception:return jsonify(error='Archivauftrag nicht angenommen. Auswahl, Bestätigung und laufende Vorgänge prüfen.'),409
 

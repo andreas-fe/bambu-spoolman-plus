@@ -38,7 +38,7 @@ async function showFileDetails(file){
    data=await storageJSON('/api/storage/details?ticket='+encodeURIComponent(ticket));
   }
   if(generation!==detailGeneration){cancelDetailLoad(load);return}load.complete=true;if(data.state==='cancelled')throw Error('Dateiprüfung abgebrochen.');if(data.state==='error')throw Error(data.error);
-  applyDetailMetadata(data.metadata,true);if(data.metadata.raw_gcode){file.preview_url='/storage/thumbnail?v=2&file='+encodeURIComponent(file.token);renderFiles()}
+  applyDetailMetadata(data.metadata,true);if(data.metadata.raw_gcode){file.preview_url='/storage/thumbnail?v=3&file='+encodeURIComponent(file.token);renderFiles()}
   detailStatus(file.name.toLowerCase().endsWith('.gcode')?'Aus Druckwegen erzeugte Vorschau. Material/Farbe/Profil unbekannt; keine Druckfreigabe.':file.location==='archive'?'NAS-Datei geprüft. Zum Drucken zuerst zurück auf den Drucker übertragen und dort AMS/Material prüfen.':file.blocked?'Druckstart gesperrt: '+file.blocked:contextError?'Dateidetails geladen. Druckstart nicht verfügbar: '+contextError:'Dateidetails geprüft. Druckplatte und Filamentzuordnung prüfen.');
  }catch(e){cancelDetailLoad(load);if(generation===detailGeneration){detailReady=false;byId('start-review-button').disabled=true;detailStatus(e.message)}}
 }

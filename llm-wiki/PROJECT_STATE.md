@@ -1,5 +1,9 @@
 # Projektstand
 
+## 2026-11-30 · Wiederherstellungsziel Hauptverzeichnis
+
+Betreiberwunsch umgesetzt: `/` als Vorgabe in gemeinsamer Desktop-/PWA-Auswahl, altem Einzelkartenpfad und Backend-Fallback. Andere erlaubte Ziele weiter bewusst wählbar. Zusätzlich gemeldeten FTPS-Restorefehler untersucht: alter Code scheitert auch mit explizitem Rootziel; zugehörige temporäre Dateien rein lesend nicht mehr gefunden. Ein geschützter Wiederherstellungsversuch derselben Nutzerdatei ins Root war noch erfolglos. Neuer Kandidat löst möglichen TLS-Abschluss-EOF nach vollständigem Senden nur per neuer Vollprüfung auf, ohne erneuten Upload. G-Code-PNG nun gefüllte Extrusionskörper mit denselben Breiten/Höhen wie die 3D-Ansicht; Cacheversion gezielt erneuert. 357 Tests lokal bestanden; NAS-/Produktivprüfung läuft.
+
 ## 2026-11-30 · Archividentität, Löschort und G-Code-Vorschau produktiv
 
 `bambu-spoolman-plus:storage-fix-20261130` läuft gesund, vollständiger Bridge-Quellstand `7c22587` per SHA-256 bestätigt; veröffentlicht über PR #5. Ursprünglicher lokaler Branch/HEAD und vorhandene uncommittete Arbeit erhalten.

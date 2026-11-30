@@ -108,7 +108,7 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
     from .nas_archive import Archive, register_archive
     storage.archive=Archive(os.getenv('NAS_ARCHIVE_DIR'),storage,refresh_idle,blocked,
         video_folders=os.getenv('NAS_ARCHIVE_VIDEO_FOLDERS','').split(','))
-    register_archive(app,storage.archive,decode,signer,lambda entry:url_for('cached_storage_preview',file=signer().dumps(entry),v=2) if matching_cached_image(entry) else None)
+    register_archive(app,storage.archive,decode,signer,lambda entry:url_for('cached_storage_preview',file=signer().dumps(entry),v=3 if entry['name'].lower().endswith('.gcode') else 2) if matching_cached_image(entry) else None)
     def matching_cached_image(entry):
         hit=cache.get(entry)
         if hit:return hit
@@ -118,6 +118,7 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
         try:
             metadata=json.loads(row[0])
             if metadata.get('metadata_version')!=METADATA_VERSION:return None
+            if metadata.get('raw_gcode') and metadata.get('gcode_preview_version')!=2:return None
             plate=metadata['plates'][0];preview=plate.get('preview') or ''
             if not preview.startswith('data:image/png;base64,') or len(preview)>3*1024*1024:return None
             data=base64.b64decode(preview.split(',',1)[1],validate=True)
@@ -142,7 +143,7 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
             with storage.connection() as ftp:rows=storage.listing(ftp,request.args.get('folder','/'))
             for row in rows:
                 entry=dict(row);row['token']=signer().dumps(entry);row['blocked']=blocked(row['name'])
-                row['preview_url']=url_for('cached_storage_preview',file=row['token'],v=2) if matching_cached_image(entry) else None
+                row['preview_url']=url_for('cached_storage_preview',file=row['token'],v=3 if entry['name'].lower().endswith('.gcode') else 2) if matching_cached_image(entry) else None
             return jsonify(files=rows)
         except ValueError as exc:return jsonify(error=str(exc)),400
         except Exception:return jsonify(error='Druckerspeicher nicht erreichbar. LAN-Zugang und Speicherkarte prüfen.'),503

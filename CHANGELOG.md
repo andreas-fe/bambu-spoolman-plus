@@ -362,3 +362,7 @@ Produktivnachweis der Erweiterung: `nas-browser-20261129`, Code `85db74e`, gesun
 Identische Archivbytes wiederverwenden, alte Duplikate explizit bereinigen, Tags in allen Ansichten und gemeinsamer Löschdialog mit Ortswahl/Fehlerbehandlung. Druckcache standardmäßig ausgeblendet und zuschaltbar, Einstellungen eingeklappt. Reiner G-Code mit erzeugtem Vorschaubild und interaktiven Druckwegen, keine Druckfreigabe. Prüfung/Deployment getrennt im Projektstand dokumentiert.
 
 Produktiv bestätigt als `storage-fix-20261130` aus Code `7c22587`: gesund, alle Quelldateien per SHA, Daten/Einstellungen/Archivbytes unverändert. 354 Tests lokal, NAS 352 bestanden/2 Node-Tests lokal erfolgreich. Vollständige doppelte Sicherung und Testrestore/Altimage-Rückweg erhalten; nur lesende Produktivprüfung.
+
+2026-11-30: Wiederherstellungsziel standardmäßig **Hauptverzeichnis (`/`)**, gemeinsam für Einzel-/Mehrfachauswahl auf Desktop/PWA und bei fehlendem API-Ziel. Druckcache und Modelle bleiben bewusst wählbar. Kein automatischer Transfer.
+
+Restore-Nachbesserung in Prüfung: neue Kontroll-/Datenverbindung für vollständige Uploadverifikation, eng begrenzte TLS-EOF-Auflösung ohne erneutes Senden und bereinigte konkrete Fehlerdiagnosen. G-Code-PNG mit gefüllten Breiten-/Höhenkörpern und eigenem Cacheversionswechsel. 357 Tests lokal bestanden; realer neuer Restore noch zu bestätigen.

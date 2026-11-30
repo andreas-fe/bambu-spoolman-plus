@@ -31,6 +31,7 @@ def register_actions(app,storage,decode,cache,refresh_idle,blocked,handlers,hist
         with cache.lock:
             row=cache.db.execute('SELECT data FROM storage_metadata WHERE key=? AND created>?',(cache.key(entry),time.time()-30*86400)).fetchone()
         data=json.loads(row[0]) if row else None
+        if data and data.get('raw_gcode') and data.get('gcode_preview_version')!=2:return None
         return data if data and data.get('metadata_version')==METADATA_VERSION else None
     class Cancelled(Exception):pass
     def check(job):
