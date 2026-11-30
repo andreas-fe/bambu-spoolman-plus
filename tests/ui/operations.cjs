@@ -4,6 +4,30 @@ async function waitJob(){await page.waitForFunction(()=>archiveJob!==null);await
 async function selectNames(names){await page.evaluate(names=>{selected.clear();for(const f of browserFiles())if(names.includes(f.name))selected.add(f.token);renderFiles()},names)}
 async function deleteSelected(target){await page.locator('#delete-files').click();await page.locator('#delete-review').waitFor({state:'visible'});await page.selectOption('#delete-location',target);await page.locator('#delete-ack').check();await page.locator('#delete-confirm').click()}
 await page.goto('http://127.0.0.1:5089/storage');await page.waitForFunction(()=>locationScan!==null);assert.equal(await page.locator('#show-printer-cache').isChecked(),false);await page.getByRole('tab',{name:'Beide',exact:true}).click();await page.waitForFunction(()=>locationScan!==null);assert.equal(await page.evaluate(()=>browserFiles().length),0);await page.locator('#show-printer-cache').check();assert.equal(await page.evaluate(()=>browserFiles().length),3);await page.getByRole('tab',{name:'Drucker',exact:true}).click();await page.selectOption('#file-folder','/cache');await page.waitForFunction(()=>files.length===3&&locationScan!==null&&!busy);assert.equal(await page.locator('#archive-restore-folder').inputValue(),'/');
+// Simulate a slow automatic preview while changing filters and selecting a file.
+let releasePreview;
+await page.route('**/storage/preview', async route=>{
+ if(!new URLSearchParams(route.request().postData()).get('viewer'))return route.continue();
+ await new Promise(resolve=>{releasePreview=resolve});
+ await route.continue();
+});
+await page.evaluate(()=>{
+ const file=files.find(f=>f.name==='model.gcode.3mf');
+ startBackgroundPreview(file,gcodeImageKey(file));
+});
+await page.locator('#file-search').fill('second');
+assert.equal(await page.locator('#file-rows tr').count(),1);
+await page.locator('#file-rows input[type=checkbox]').check();
+assert.equal(await page.evaluate(()=>selected.size),1);
+assert(await page.locator('#refresh-files').isEnabled());
+// A foreground action pauses the queue and runs after the active request returns.
+const refresh=page.locator('#refresh-files').click();
+await page.waitForFunction(()=>previewPriority>0&&backgroundPreview?.cancelled);
+releasePreview();
+await refresh;
+await page.waitForFunction(()=>!backgroundPreview&&!previewPriority);
+await page.unroute('**/storage/preview');
+await page.locator('#file-search').fill('');
 await page.locator('#file-rows tr').filter({hasText:'toolpath.gcode'}).scrollIntoViewIfNeeded();await page.evaluate(()=>{byId('auto-previews').checked=true;queueVisiblePreviews()});await page.waitForFunction(()=>files.find(f=>f.name==='toolpath.gcode')?.preview_url&&!busy);await page.evaluate(()=>{byId('auto-previews').checked=false;queueVisiblePreviews()});assert.equal(await page.locator('#file-rows tr').filter({hasText:'toolpath.gcode'}).locator('img.file-preview').count(),1);
 assert.match(await page.locator('#printer-capacity').innerText(),/Gefundene Druckdateien .* · 32 GB Nennkapazität · Rechnerisch bis zu .* GB frei/);
 assert.match(await page.locator('#archive-capacity').innerText(),/belegt .* verfügbar .* gesamt/);

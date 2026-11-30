@@ -194,6 +194,8 @@ def register_actions(app,storage,decode,cache,refresh_idle,blocked,handlers,hist
                     if not viewer or not job['_viewers']:
                         job['_cancel'].set();stop.append(job)
             for job in stop:interrupt(job)
+            if viewer.startswith('auto-thumb-'):
+                for job in stop:job['_stopped'].wait(5)
             return jsonify(state='cancelled')
         except ValueError as e:return jsonify(error=str(e)),400
     @app.post('/storage/model')

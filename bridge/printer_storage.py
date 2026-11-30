@@ -3,6 +3,7 @@ import ftplib
 import json
 import base64
 import re
+import socket
 import threading
 import time
 from contextlib import contextmanager
@@ -79,12 +80,14 @@ class Storage:
         if actual!=entry:raise ValueError('Datei wurde geändert oder entfernt. Liste neu laden.')
         return actual
 
-    def preview_image(self,entry):
+    def preview_image(self,entry,attach=None):
         ftp=self.factory()
         try:
+            if attach:attach(getattr(ftp,'sock',None))
             self.checked(ftp,entry)
             ftp.voidcmd('TYPE I')
             with ftp.transfercmd('RETR '+entry['path']) as stream:
+                if attach:attach(stream)
                 return streamed_thumbnail(stream.recv)
         finally:
             # The thumbnail precedes the G-code. Close both channels rather than
@@ -183,6 +186,26 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
         if request.form.get('confirm')!='clear-previews':return jsonify(error='Bildcache-Leerung bestätigen.'),400
         clear_inspections();cache.clear()
         return jsonify(message='App-Vorschaubilder und 3D-Cache geleert. Druckerdateien, Buchungen und Bestand unverändert.')
+    background = {}
+    cancelled_background = {}
+    background_lock = threading.Lock()
+
+    @app.post('/storage/preview/cancel')
+    def cancel_background_thumbnail():
+        viewer=request.form.get('viewer','')
+        if not viewer.startswith('auto-thumb-') or len(viewer)>128:return '',400
+        with background_lock:
+            if len(cancelled_background)>=256:
+                cancelled_background.pop(next(iter(cancelled_background)))
+            cancelled_background[viewer]=time.monotonic()
+            job=background.get(viewer)
+            if job:
+                job['cancelled']=True
+                for stream in job['streams']:
+                    try:stream.shutdown(socket.SHUT_RDWR)
+                    except (AttributeError,OSError,ValueError):pass
+        return '',204
+
     @app.post('/storage/preview')
     def preview():
         try:
@@ -190,7 +213,18 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
             if hit:return Response(hit[0],mimetype=hit[1],headers={'Cache-Control':'no-store','X-Preview-Cache':'hit','X-Content-Type-Options':'nosniff'})
         except ValueError as exc:return jsonify(error=str(exc)),400
         if not storage.lock.acquire(False):return jsonify(error='Dateizugriff läuft bereits.'),409
+        viewer=request.form.get('viewer','')
+        if not viewer.startswith('auto-thumb-') or len(viewer)>128:viewer=''
+        job={'cancelled':False,'streams':[]}
+        def attach(stream=None):
+            with background_lock:
+                if job['cancelled']:raise InterruptedError
+                if stream is not None:job['streams'].append(stream)
         try:
+            if viewer:
+                with background_lock:
+                    if time.monotonic()-cancelled_background.pop(viewer,float('-inf'))<60:return '',204
+                    background[viewer]=job
             entry=decode(request.form.get('file'))
             local=entry['path'].startswith('/nas-archive/')
             if not local and not refresh_idle():return jsonify(error='Vorschauen bitte im bestätigten Leerlauf laden.'),409
@@ -201,13 +235,19 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
                 with storage.archive.opened(key) as file:
                     if file_hash(file)!=entry['modified']:raise ValueError('Archiv-Prüfsumme abweichend.')
                     file.seek(0);image,mime=streamed_thumbnail(file.read)
-            else:image,mime=storage.preview_image(entry)
+            else:image,mime=storage.preview_image(entry,attach if viewer else None)
+            attach()
             cache.put(entry,image,mime)
             return Response(image,mimetype=mime,headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
         except ValueError as exc:return jsonify(error=str(exc)),400
-        except (OSError,ftplib.Error):return jsonify(error='Vorschaubild konnte nicht vom Drucker gelesen werden. Verbindung prüfen und im Leerlauf erneut versuchen.'),503
+        except (OSError,ftplib.Error):
+            if job['cancelled']:return '',204
+            return jsonify(error='Vorschaubild konnte nicht vom Drucker gelesen werden. Verbindung prüfen und im Leerlauf erneut versuchen.'),503
         except Exception:return jsonify(error='Vorschaubild konnte aus diesem Druckarchiv nicht gelesen werden.'),503
-        finally:storage.lock.release()
+        finally:
+            storage.lock.release()
+            if viewer:
+                with background_lock:background.pop(viewer,None)
     @app.post('/storage/delete')
     def delete():
         if request.form.get('confirm')!='delete-selected':return jsonify(error='Löschen ausdrücklich bestätigen.'),400
@@ -285,8 +325,97 @@ async function fileFetch(path,options={}){const c=new AbortController(),timer=se
 async function loadFiles(){if(busy)return;setFileBusy(true);hideDeleteReview();selected.clear();files=[];renderFiles();statusFiles('Druckerspeicher wird gelesen …');try{const r=await fileFetch('/api/storage?folder='+encodeURIComponent(byId('file-folder').value)),data=await r.json();if(!r.ok)throw Error(data.error);files=data.files;statusFiles('Dateiliste aktualisiert.')}catch(e){statusFiles(e.name==='AbortError'?'Abfrage abgelaufen. Bitte erneut versuchen.':e.message)}finally{setFileBusy(false);renderFiles()}}
 function fileDate(text){const year=new Date().getFullYear();let date=new Date(text+(text.includes(':')?' '+year:''));if(text.includes(':')&&date>Date.now()+172800000)date.setFullYear(year-1);return date.getTime()||0}
 function renderFiles(){const rows=filteredFiles();byId('file-rows').closest('.scroll').classList.toggle('file-cards',byId('file-view').value==='cards');rows.sort((a,b)=>byId('file-sort').value==='size'?b.size-a.size:byId('file-sort').value==='modified'?fileDate(b.modified)-fileDate(a.modified):a.name.localeCompare(b.name));const body=byId('file-rows');body.replaceChildren();for(const file of rows){const tr=document.createElement('tr'),pick=document.createElement('td'),checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=selected.has(file.token);checkbox.disabled=busy||!!file.blocked;checkbox.setAttribute('aria-label',file.name+' auswählen');checkbox.onchange=()=>{checkbox.checked?selected.add(file.token):selected.delete(file.token);hideDeleteReview();byId('delete-files').disabled=busy||!selected.size};pick.append(checkbox);tr.append(pick);for(const value of [file.name,sizeLabel(file.size),file.modified]){const td=document.createElement('td');td.textContent=value;tr.append(td)}const action=document.createElement('td');action.className='file-preview-controls';action.dataset.fileToken=file.token;if(file.blocked){const hint=document.createElement('p');hint.textContent=file.blocked;hint.className='muted small';action.append(hint)}if(file.name.toLowerCase().endsWith('.3mf')){if(file.preview_url){const image=document.createElement('img');image.className='file-preview';image.loading='lazy';image.src=file.preview_url;image.alt='Modellvorschau: '+file.name;image.onclick=()=>previewFile(file);action.append(image)}const details=document.createElement('button');details.className='secondary';details.textContent='Details & Drucken …';details.disabled=busy;details.onclick=()=>showFileDetails(file);action.append(details);const button=document.createElement('button');button.className='secondary';button.textContent=file.preview_url?'Vorschau öffnen':'Vorschau laden';button.disabled=busy;button.onclick=()=>previewFile(file);action.append(button)}else{const text=document.createElement('span');text.textContent='Keine Modellvorschau in reinem G-Code';text.className='muted small';action.append(text);const history=document.createElement('button');history.className='secondary';history.textContent='Historie';history.onclick=()=>showFileDetails(file);action.append(history)}const rename=document.createElement('button');rename.className='quiet';rename.textContent='Umbenennen …';rename.disabled=busy||!!file.blocked;rename.onclick=()=>reviewFileRename(file);action.append(rename);tr.append(action);body.append(tr)}byId('file-count').textContent=rows.length+' von '+files.length+' Dateien · '+sizeLabel(rows.reduce((n,f)=>n+f.size,0))+' im Filter · '+selected.size+' ausgewählt · '+sizeLabel(files.filter(f=>selected.has(f.token)).reduce((n,f)=>n+f.size,0))+' zur Löschung ausgewählt';if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.textContent='Keine passenden Druckdateien in diesem Bereich.';tr.append(td);body.append(tr)}queueVisiblePreviews()}
-async function previewFile(file,open=true){if(busy)return;if(file.name.toLowerCase().endsWith('.gcode')){await loadGcodeThumbnail(file,open);return;}setFileBusy(true);statusFiles('Vorschau wird geladen …');try{const r=await fileFetch('/storage/preview',{method:'POST',body:new URLSearchParams({file:file.token,csrf_token:csrf})});if(!r.ok){if(r.status===409||r.status===503)byId('auto-previews').checked=false;const d=await r.json();throw Error(d.error)}const blob=await r.blob();file.preview_url='/storage/thumbnail?v=2&file='+encodeURIComponent(file.token);if(open){closePreview();previewURL=URL.createObjectURL(blob);byId('preview-image').src=previewURL;byId('preview-name').textContent=file.name;previewModelFile=file;byId('preview-dialog').showModal()}statusFiles('Modellvorschau im App-Cache gespeichert.')}catch(e){statusFiles(e.message)}finally{setFileBusy(false);renderFiles()}}
-function queueVisiblePreviews(){if(!byId('auto-previews').checked&&rawPreviewLoad&&!rawPreviewLoad.open){rawPreviewLoad.cancelled=true;cancelDetailLoad(rawPreviewLoad)}if(previewObserver)previewObserver.disconnect();if(!byId('auto-previews').checked||busy||byId('file-detail').open||byId('preview-dialog').open)return;previewObserver=new IntersectionObserver(entries=>{for(const e of entries){if(!e.isIntersecting||busy)continue;const file=browserFiles().find(f=>f.token===e.target.dataset.fileToken);if(!file||file.preview_url||!(/\.(3mf|gcode)$/i.test(file.name)))continue;const key=[file.path,file.size,file.modified].join('|');if(attemptedPreviews.has(key))continue;attemptedPreviews.add(key);previewFile(file,false);break}});document.querySelectorAll('[data-file-token]').forEach(node=>previewObserver.observe(node))}
+let backgroundPreview=null,previewPriority=0;
+function cancelBackgroundPreview(){
+ const job=backgroundPreview;
+ if(!job)return Promise.resolve();
+ if(!job.cancellation){
+  job.cancelled=true;
+  const body=new URLSearchParams({viewer:job.viewer,file:job.file.token,csrf_token:csrf});
+  if(job.details?.ticket)body.set('ticket',job.details.ticket);
+  if(job.details)job.details.cancelled=true;
+  const url=job.gcode?'/storage/details/cancel':'/storage/preview/cancel';
+  job.cancellation=fileFetch(url,{method:'POST',body}).catch(()=>{});
+ }
+ return Promise.all([job.cancellation,job.finished]);
+}
+async function prioritizeStorage(action){
+ previewPriority++;
+ previewObserver?.disconnect();
+ try{await cancelBackgroundPreview();return await action()}
+ finally{previewPriority--;queueVisiblePreviews()}
+}
+async function previewFile(file){
+ if(!busy)return prioritizeStorage(()=>openFilePreview(file));
+}
+async function openFilePreview(file){
+ if(busy)return;
+ if(/\.gcode$/i.test(file.name))return loadGcodeThumbnail(file,true);
+ setFileBusy(true);
+ statusFiles('Vorschau wird geladen …');
+ try{
+  const blob=await fetch3mfThumbnail(file);
+  closePreview();
+  previewURL=URL.createObjectURL(blob);
+  byId('preview-image').src=previewURL;
+  byId('preview-name').textContent=file.name;
+  previewModelFile=file;
+  byId('preview-dialog').showModal();
+  statusFiles('Modellvorschau geladen.');
+ }catch(e){statusFiles(e.message)}
+ finally{setFileBusy(false);renderFiles()}
+}
+async function fetch3mfThumbnail(file,viewer=''){
+ const body=new URLSearchParams({file:file.token,csrf_token:csrf,viewer});
+ const response=await fileFetch('/storage/preview',{method:'POST',body});
+ if(response.status===204)return null;
+ if(!response.ok)throw Error((await response.json()).error);
+ file.preview_url='/storage/thumbnail?v=2&file='+encodeURIComponent(file.token);
+ return response.blob();
+}
+function startBackgroundPreview(file,key){
+ const viewer='auto-thumb-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random());
+ const gcode=/\.gcode$/i.test(file.name);
+ const job={file,viewer,gcode,cancelled:false,details:gcode?{file:file.token,viewer,complete:false,ticket:null}:null};
+ backgroundPreview=job;
+ previewObserver?.disconnect();
+ job.finished=(async()=>{
+  try{
+   if(gcode)file.preview_url=await renderGcodeImage(file,job.details);
+   else await fetch3mfThumbnail(file,viewer);
+   if(!job.cancelled&&file.preview_url)updateThumbnailRow(file);
+  }catch(e){
+   if(job.details)cancelDetailLoad(job.details);
+   if(!job.cancelled)statusFiles(e.message);
+  }finally{
+   if(job.cancelled)attemptedPreviews.delete(key);
+   backgroundPreview=null;
+   queueVisiblePreviews();
+  }
+ })();
+}
+function previewQueuePaused(){
+ return !byId('auto-previews').checked||busy||previewPriority||backgroundPreview||archiveJob||document.querySelector('dialog[open]');
+}
+function queueVisiblePreviews(){
+ previewObserver?.disconnect();
+ if(!byId('auto-previews').checked)cancelBackgroundPreview();
+ if(previewQueuePaused())return;
+ previewObserver=new IntersectionObserver(entries=>{
+  if(previewQueuePaused())return;
+  for(const e of entries){
+   if(!e.isIntersecting)continue;
+   const file=browserFiles().find(f=>f.token===e.target.dataset.fileToken);
+   if(!file||file.preview_url||!(/\.(3mf|gcode)$/i.test(file.name)))continue;
+   const key=gcodeImageKey(file);
+   if(attemptedPreviews.has(key))continue;
+   attemptedPreviews.add(key);
+   startBackgroundPreview(file,key);
+   break;
+  }
+ });
+ document.querySelectorAll('[data-file-token]').forEach(node=>previewObserver.observe(node));
+}
 async function clearImageCache(){if(busy||!confirm('Nur App-Vorschaubilder und 3D-Druckwege aus dem Cache entfernen? Druckerdateien und Buchungen bleiben erhalten.'))return;byId('auto-previews').checked=false;setFileBusy(true);try{const r=await fileFetch('/storage/preview-cache/clear',{method:'POST',body:new URLSearchParams({csrf_token:csrf,confirm:'clear-previews'})}),d=await r.json();if(!r.ok)throw Error(d.error);closePreview();attemptedPreviews.clear();gcodeImages.clear();setFileBusy(false);await loadFiles();statusFiles(d.message)}catch(e){statusFiles(e.message)}finally{setFileBusy(false)}}
 function closePreview(){resetPreviewModel();byId('preview-dialog').close();byId('preview-image').removeAttribute('src');if(previewURL)URL.revokeObjectURL(previewURL);previewURL=null;queueVisiblePreviews()}
 byId('preview-dialog').addEventListener('cancel',closePreview);
