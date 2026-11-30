@@ -462,7 +462,7 @@ class Archive:
             self.events.pop(job['id'],None)
 
 
-def register_archive(app, archive, decode, signer, preview_url=lambda entry:None):
+def register_archive(app, archive, decode, signer, preview_url=lambda entry:None, sd_capacity_gb=lambda:32):
     @app.get('/api/storage/archive')
     def archive_list():
         status=archive.status()
@@ -488,7 +488,7 @@ def register_archive(app, archive, decode, signer, preview_url=lambda entry:None
             marks,archived=archive.compare_locations(rows,known)
             for row in rows:
                 entry=dict(row);row.update(token=signer().dumps(entry),location='printer',preview_url=preview_url(entry),blocked=archive.blocked(entry['name']),archive_matches=marks.get(entry['path'],[]))
-            return jsonify(files=rows,archived=archived,known_folders=known,checked_at=time.time())
+            return jsonify(files=rows,archived=archived,known_folders=known,sd_capacity_gb=sd_capacity_gb(),checked_at=time.time())
         except Exception:return jsonify(error='Speicherortabgleich nicht bestätigt. Keine Abwesenheit daraus ableiten.'),503
         finally:archive.storage.lock.release()
 

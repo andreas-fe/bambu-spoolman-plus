@@ -205,6 +205,17 @@ def render_ui(template, *, active, title, **context):
 SETTINGS_PAGE = '''<div class="page-heading"><div><div class="eyebrow">Deine Einstellungen</div><h1>Betrieb & Zuordnung</h1><p>Lege fest, wie Verbräuche gebucht und Spulen zugeordnet werden.</p></div><span class="badge {{'good' if not dry_run else ''}}">{{'Simulation' if dry_run else 'Echtbetrieb'}}</span></div>{% if saved %}<div class="notice success" role="status">Einstellungen gespeichert.</div>{% endif %}<section class="panel settings-width"><h2>Verbrauchserfassung</h2><form method="post"><input type="hidden" name="csrf_token" value="{{token}}"><label class="setting"><input type="checkbox" name="dry_run" role="switch" {% if dry_run %}checked{% endif %}><span><strong>Verbräuche nur simulieren</strong><small>Bei aktiver Simulation bleibt der Bestand unverändert. Bereits simulierte Drucke werden später nicht nachgebucht.</small></span></label><label class="setting"><input type="checkbox" name="auto_match" role="switch" {% if auto_match %}checked{% endif %}><span><strong>Passende Spulen automatisch finden</strong><small>Farbe und Material helfen dabei, die Spule einem Druck zuzuordnen. Die AMS-Zuordnung kannst du auf der Übersicht anpassen.</small></span></label><label class="setting"><input type="checkbox" name="flow_allowance" role="switch" {% if flow_allowance %}checked{% endif %}><span><strong>Flusskontrolle berücksichtigen · 2 g je Farbe</strong><small>Pauschaler Zusatzverbrauch als Schätzung im Journal. Gilt für neu erkannte Druckaufträge; während eines Drucks bleibt dessen Einstellung erhalten. Die Option startet keine Kalibrierung am Drucker. Nur aktivieren, wenn dieser Verbrauch zusätzlich anfällt.</small></span></label><label class="setting"><span><strong>Wann den Flusszuschlag buchen?</strong><select name="flow_mode"><option value="always" {% if flow_mode!='observed' %}selected{% endif %}>Pauschal bei jedem Druck mit aktivierter Option</option><option value="observed" {% if flow_mode=='observed' %}selected{% endif %}>Nur bei gemeldeter Flusskontrolle (Stufe 8)</option></select><small>Fehlende Meldung bedeutet unbekannt. Im zweiten Modus wird dann kein Zuschlag gebucht. Gilt für neue Aufträge.</small></span></label><div class="form-actions"><button>Einstellungen speichern</button></div></form></section>'''
 
 SETTINGS_PAGE += '''
+<section class="panel settings-width" id="printer-storage-settings">
+<h2>Druckerspeicher</h2>
+<form method="post" action="/settings/printer-storage">
+<input type="hidden" name="csrf_token" value="{{token}}">
+<label>microSD-Nennkapazität (GB)
+<input type="number" name="sd_capacity_gb" min="1" max="2048" step="1" required value="{{sd_capacity_gb}}">
+</label>
+<p class="muted small">Trage die auf der Karte angegebene Größe ein. Für den A1 sind 32 GB voreingestellt. Die Speicherübersicht zieht die gefundenen Druckdateien davon ab. Weitere Dateien und das Dateisystem können zusätzlichen Platz belegen.</p>
+<button>Kartengröße speichern</button>
+</form>
+</section>
 <section class="panel settings-width">
 <h2>Automatisch nach Inaktivität ausschalten</h2>
 <p>Unabhängig von einem Druckauftrag. Gezählt wird nur bestätigter Geräte-Leerlauf. Keine Abschaltung während Druck, Aufheizen, erkannten AMS-Aktionen oder unklarer Verbindung. Bei einem Fehler bleibt Tapo eingeschaltet.</p>

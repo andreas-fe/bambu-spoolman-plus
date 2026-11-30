@@ -24,7 +24,11 @@ function showPrinterCapacity(scan){
  if(!scan){label.textContent='Dateigrößen derzeit nicht verfügbar. Freier Platz unbekannt.';return}
  const bytes=scan.files.reduce((sum,file)=>sum+file.size,0);
  const scope=scan.known_folders.length===3?'Gefundene Druckdateien':'Druckdateien (Teilabgleich)';
- label.textContent=scope+' '+storageCapacityLabel(bytes)+' · Freier Platz unbekannt.';
+ const capacity=scan.sd_capacity_gb;
+ const remaining=capacity-bytes/1e9;
+ const gb=value=>value.toLocaleString('de-DE',{maximumFractionDigits:2})+' GB';
+ const estimate=remaining>=0?'Rechnerisch bis zu '+gb(remaining)+' frei':'Dateigrößen übersteigen die eingetragene Kartengröße';
+ label.textContent=scope+' '+storageCapacityLabel(bytes)+' · '+gb(capacity)+' Nennkapazität · '+estimate+'.';
 }
 function showArchiveCapacity(data){
  byId('archive-capacity').textContent=data?
@@ -52,7 +56,7 @@ const heading=document.querySelector('.page-heading');heading.querySelector('h1'
 const capacityPanel=document.createElement('section');
 capacityPanel.className='panel storage-capacity';
 capacityPanel.setAttribute('aria-label','Speicherplatz');
-capacityPanel.innerHTML='<div><strong>Drucker</strong><p id="printer-capacity" role="status">Dateigrößen werden abgefragt …</p></div><div><strong>NAS-Archivvolume</strong><p id="archive-capacity" role="status">Speicherwerte werden abgefragt …</p><small id="archive-file-capacity"></small></div>';
+capacityPanel.innerHTML='<div><strong>Drucker</strong><p id="printer-capacity" role="status">Dateigrößen werden abgefragt …</p><small><a href="/settings#printer-storage-settings">Kartengröße ändern</a> · Schätzung anhand der gefundenen Druckdateien.</small></div><div><strong>NAS-Archivvolume</strong><p id="archive-capacity" role="status">Speicherwerte werden abgefragt …</p><small id="archive-file-capacity"></small></div>';
 heading.after(capacityPanel);
 const cacheToggle=document.createElement('label');cacheToggle.className='inline-check';cacheToggle.innerHTML='<input type="checkbox" id="show-printer-cache">Druckcache-Dateien anzeigen';tabs.after(cacheToggle);byId('show-printer-cache').onchange=()=>{selected.clear();renderFiles()};byId('file-rows').closest('.panel').id='storage-file-panel';const compare=document.createElement('div');compare.innerHTML='<button class="quiet" onclick="compareLocations()">Speicherorte abgleichen</button><p id="storage-comparison" role="status">Vorhandensein noch nicht abgeglichen. Quellenfarben: Blau = Drucker, Grün = NAS-Archiv.</p>';tabs.after(compare);const tools=document.createElement('div');tools.id='archive-selection-tools';tools.innerHTML='<label>Wiederherstellungsziel<select id="archive-restore-folder"><option value="/">Hauptverzeichnis</option><option value="/cache">Druckcache</option><option value="/model">Modelle</option></select></label><button id="restore-archive-selection" onclick="restoreArchiveFiles()" disabled>Archivauswahl zurückübertragen …</button><button id="remove-archive-originals" class="quiet" onclick="removeArchiveOriginals()" disabled>Druckeroriginale der Archivauswahl entfernen …</button><p id="selection-hint" role="status"></p>';byId('delete-files').after(tools);for(const b of document.querySelectorAll('#nas-archive .actions button'))if(b.getAttribute('onclick')?.startsWith('archiveSelection'))tools.prepend(b);const archiveDetailHelp=document.createElement('section');archiveDetailHelp.id='archive-detail-help';archiveDetailHelp.hidden=true;archiveDetailHelp.className='summary-box';archiveDetailHelp.innerHTML='<p>NAS-Archiv: Vorschau, Platten und 3D-Druckwege werden lokal gelesen. Zum Drucken zuerst wiederherstellen, danach aktuelle AMS-Belegung, Material und Druckerprofil prüfen. Die Datei ist bereits geslicet.</p><button id="archive-detail-restore">Zurück auf Drucker übertragen …</button>';byId('detail-status').after(archiveDetailHelp);
 

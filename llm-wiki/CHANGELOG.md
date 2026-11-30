@@ -127,3 +127,5 @@ Restore-Nachbesserung in Prüfung: neue Kontroll-/Datenverbindung für vollstän
 2026-11-30: Das G-Code-PNG wird mit dem [gemeinsamen WebGL-Renderer](../bridge/model_renderer.py) aus dem ersten 3D-Bild erstellt. Desktop und PWA geprüft, inklusive pixelgleichem Vergleich am Desktop. 358 lokale Python-Tests bestanden.
 
 - 2026-11-30: Speicherübersicht mit NAS-Volumebelegung, frei verfügbarem Platz, Archivgröße und Summe der gefundenen Druckdateien ergänzt.
+
+- microSD-Nennkapazität für den Drucker einstellbar, Vorgabe 32 GB, mit gekennzeichneter Obergrenze für freien Platz.

@@ -1,8 +1,14 @@
 # Projektstand
 
+## 2026-11-30 · microSD-Nennkapazität
+
+Die Speicheransicht berechnet aus der konfigurierten Nennkapazität und der Summe der gefundenen Druckdateien einen rechnerisch maximal freien Platz. 32 GB sind voreingestellt, die Kartengröße lässt sich unter **Einstellungen → Druckerspeicher** ändern. Einheit GB ist dezimal. Weitere Dateien und Dateisystem-Overhead können den tatsächlichen Wert verringern. Die Einstellung gilt gemeinsam für Desktop und PWA.
+
 ## 2026-11-30 · Speicherübersicht
 
 Die Speicherübersicht in Desktop und PWA zeigt am Drucker die Summe der gefundenen Druckdateien in Hauptverzeichnis, Cache und Modellordner. Fehlende Verzeichnisse werden als Teilabgleich ausgewiesen. Der A1 liefert auf dem geprüften lokalen FTPS-Weg keine Kapazitätswerte (FEAT, SITE HELP, SITE DF und STAT / antworteten mit 502). Freier Platz bleibt unbekannt. Beim NAS zeigt die Übersicht Belegung, verfügbaren Platz und Gesamtgröße des Archivvolumes einschließlich anderer Daten auf dem Volume. Die Größe der registrierten Archivdateien wird separat ausgewiesen.
+
+358 lokale Tests und Browserprüfung Desktop/PWA bestanden. NAS-Kandidat mit 356 bestandenen Tests und zwei lokal bestandenen Node-Prüfungen. Produktiv als `storage-capacity-20261130` aus `0d413f2` bereitgestellt. Health, Speicheransichten, tatsächliche NAS-Werte sowie Druckerdateiliste auf dem laufenden Dienst geprüft. Sicherung und Testrestore bestätigt. [PR #8](https://github.com/andreas-fe/bambu-spoolman-plus/pull/8) zusammengeführt.
 
 ## 2026-11-30 · G-Code-Bild direkt aus der 3D-Druckwegansicht
 
