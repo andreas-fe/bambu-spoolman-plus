@@ -49,3 +49,7 @@ Ausdrückliche Betreiberfreigabe im aktuellen Auftrag: Falls ein ausgeschalteter
 ## D15 · Inhaltsidentität, Löschort und erzeugte G-Code-Vorschau
 
 2026-11-30, Betreiberwunsch: nur eine Archivkopie identischer Bytes, Tags für beide Orte in allen Ansichten und Löschen nach ausdrücklicher Ortswahl. Inhaltsidentität nach voller SHA-/Größenprüfung; unterschiedliche Versionen behalten. Vorhandene Duplikate erst nach gesonderter Bereinigungsbestätigung entfernen. NAS-Löschjobs unabhängig vom Drucker, aber unter gemeinsamer Dateisperre; Crashreste erkennbar. Reine G-Code-Darstellung ausschließlich lesend, PNG als erzeugt kennzeichnen, keine Material-/Profil- oder Druckfreigabe. Cache-Dateien standardmäßig ausblendbar, Einstellungen eingeklappt (vorläufige Interpretation des Cache-Wunschs bis zur Rückmeldung).
+
+## D16 · Rootvorgabe, A1-Uploadabschluss und gefüllte automatische G-Code-Bilder
+
+2026-11-30, Betreiberwunsch: Wiederherstellung standardmäßig ins Hauptverzeichnis; G-Code automatisch berücksichtigen und als gefüllte Bahnkörper wie im 3D-Betrachter darstellen. A1-Adapter schließt TLS-Datenkanal vor Abschlussantwort; bei unklarer Quittung keine Wiederholung, sondern nur nach vollständig gesendeten Bytes neue vollständige Größen-/SHA-Verifikation. Tatsächliche Nutzerdatei erfolgreich wiederhergestellt, ohne Druck/Überschreiben. Unbekannte Querschnittsmaße weiter als angenähert kennzeichnen. OctoPrint als möglicher künftiger Vergleich festgehalten; keine zusätzliche Implementierung nötig, nachdem konkreter Transfer bestätigt wurde.

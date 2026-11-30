@@ -2,7 +2,13 @@
 
 Stand: 30. November 2026. Das Repository enthält den geprüften Plus-Quellstand einschließlich aller neuen Python-Module. Persönliche Infrastruktur, Gerätezugänge, Bestandszahlen, private Sicherungspfade werden nicht veröffentlicht. Referenz-Image-Tags dienen als nachvollziehbare Versionsbezeichnungen, nicht als Zugangsdaten.
 
-## Aktueller Produktivstand: Archivkorrekturen und G-Code
+## Aktueller Produktivstand: Root-Restore und G-Code-Vorschauen
+
+`bambu-spoolman-plus:restore-ftps-20261130`, Code `233b855`, gesund und vollständig per SHA bestätigt. Hauptverzeichnis als Restorevorgabe; A1-TLS-Uploadabschluss korrigiert, frische vollständige Rückleseprüfung vor und nach Veröffentlichung. Tatsächlicher zuvor fehlgeschlagener Restore erfolgreich: 1/1, 668.978 Bytes, eindeutiger neuer Name, kein Druck/Überschreiben.
+
+359 lokale Tests, NAS Python 3.11 357 bestanden/2 Node-Tests lokal erfolgreich; Desktop/PWA mit Root-Standard, automatischer G-Code-Vorschau und gefüllter Bild-/3D-Darstellung geprüft. Doppelte Backups/Testrestores und tatsächlicher Wiederanlauf nach unterbrochenen Umschaltaufrufen bestätigt. Alle Mounts/Netze/Ports/Modi und nativen Tabellen erhalten, Archivoriginale unverändert, genau ein verifizierter Wiederherstellungsort ergänzt. Vorhandene Abschalt-Fehlversuchssperre und deaktivierte Tunnel/MCP-Anbindung erhalten. Altimage/Quellen/Compose als Rückweg; aktuelle Daten und wiederhergestellte Datei nicht zurücksetzen. [Betriebsnachweis](llm-wiki/operations.md#root-restore-und-g-code-vorschauen-produktiv).
+
+## Vorheriger Produktivstand: Archivkorrekturen und G-Code
 
 `bambu-spoolman-plus:storage-fix-20261130` ist gesund, vollständiger Bridge-Code `7c22587` per SHA-256 bestätigt. Identische Archivbytes werden wiederverwendet; gemeinsame Tags, expliziter modaler Löschort, bewusst zuschaltbarer Druckcache und erzeugte G-Code-Bild-/3D-Vorschau integriert.
 

@@ -12,6 +12,16 @@ Codequellen: [Dockerfile](../bridge/Dockerfile), [Compose](../docker-compose.yml
 - Nach Restore zuerst Backend, DRY_RUN, offene/unklare Aufträge, Zuordnungen und Abschaltautomatik prüfen. Unklare externe Buchungen oder Schaltversuche nicht einfach erneut auslösen.
 - Proxy/TLS ist optional über [Proxy-Beispiel](../docker-compose.proxy.example.yml); ein bestehendes Netz und Zugangsregeln müssen passen. PWA-Installation/Push benötigen passenden sicheren Browserkontext. Keine öffentliche Freigabe durch Wiki-Auftrag.
 
+## Root-Restore und G-Code-Vorschauen produktiv
+
+2026-11-30: `bambu-spoolman-plus:restore-ftps-20261130`, Code `233b855`, gesund und alle Bridge-Dateien per SHA bestätigt. Nach reproduziertem Timeout des bisherigen Restorepfads A1-Uploadadapter korrigiert: TLS-Datenkanal schließen, dann Abschlussantwort; neue Verbindung für vollständigen Größen-/SHA-Vergleich, danach eindeutige Veröffentlichung und zweite Vollprüfung. Kein automatischer Wiederholungsupload.
+
+Reale zuvor fehlgeschlagene Nutzerdatei über geschützten Job im Root erfolgreich: **1/1, 668.978 Bytes**. Keine Überschreibung und kein Druck. Inventar, Bestand, AMS-Bindungen, Flussprofile, Journal, Kosten und Einstellungen unverändert; Archivoriginale/Metadaten unverändert und eine bestätigte Root-Quellassoziation ergänzt. Datei darf bei Rollback erhalten bleiben; nicht automatisch entfernen oder erneut übertragen.
+
+Frischer IDLE/Heiz-/AMS-/RFID-Nachweis vor Umschaltung, keine offenen Jobs/Transfers. Vollständige doppelte Backups und getrennte verlustfreie Testrestores/Integrität bestätigt. Nach unterbrochenen SSH-/Umschaltaufrufen jeweils tatsächlichen Quell-/Konfigurations-/Containerstand geprüft und Wiederanlauf kontrolliert vervollständigt; keine aktuellen Daten zurückgesetzt. Finale gestoppte SQLite-/Archivbytes doppelt gehasht, unveränderten bereits zweifach verifizierten Quell-/Konfigurationssnapshot wiederverwendet. Alle Mounts/Netze/Ports/Modi erhalten. Vorhandene Abschalt-Fehlversuchssperre bleibt bestehen; Tunnel/MCP beendet.
+
+359 lokale Tests; NAS 357 bestanden/2 Node-Tests lokal erfolgreich. Synthetische Desktop/PWA-Prüfung: Rootvorgabe, automatische G-Code-PNG-Erzeugung vor Detailöffnung, gefüllte Bahnbreiten-/Höhenkörper, mobile Bild-/3D-Ansicht. Produktionsprüfung liest Zustand/Tags und stellt die konkret fehlgeschlagene Nutzerdatei wieder her; keine Druck-/AMS-/Licht-/Tapo-Aktion oder produktive Dateilöschung. Zurückwechseln nur Image/Quellen/Compose/Umgebung, aktuelle Daten und wiederhergestellte Dateien erhalten. [Grenzen](../docs/nas-archive.md).
+
 ## Archivkorrekturen und G-Code produktiv
 
 2026-11-30: `bambu-spoolman-plus:storage-fix-20261130`, Code `7c22587`, gesund und vollständig per SHA-256 bestätigt. Vor Stop verbundener frischer IDLE, Null-Heizsollwerte/Phase und passiver MQTT-Nachweis AMS/RFID 0. Begrenzter Zusatzlistener beendet; keine offenen Jobs/Transfers/Datei-/Kamerasitzung. Vorhandene Fehlversuchssperre der 30-Minuten-Automatik unverändert erhalten, nicht für Deployment reaktiviert.

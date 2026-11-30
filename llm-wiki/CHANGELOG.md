@@ -121,3 +121,5 @@ Produktiv bestätigt als `storage-fix-20261130` aus Code `7c22587`: gesund, alle
 Restore-Nachbesserung in Prüfung: neue Kontroll-/Datenverbindung für vollständige Uploadverifikation, eng begrenzte TLS-EOF-Auflösung ohne erneutes Senden und bereinigte konkrete Fehlerdiagnosen. G-Code-PNG mit gefüllten Breiten-/Höhenkörpern und eigenem Cacheversionswechsel. 357 Tests lokal bestanden; realer neuer Restore noch zu bestätigen.
 
 2026-11-30: G-Code auch in automatische Vorschauen aufgenommen, Erzeugung seriell und abbrechbar; synthetischer Browsertest erwartet PNG vor dem ersten manuellen Detailaufruf.
+
+2026-11-30 produktiv bestätigt: `restore-ftps-20261130`, Code `233b855`. Standard-Restoreziel Hauptverzeichnis, A1-TLS-Uploadabschluss und frische Vollverifikation; echte Wiederherstellung der betroffenen Nutzerdatei 1/1 mit 668.978 Bytes erfolgreich, kein Druck/Überschreiben. G-Code-PNG mit gefüllten Bahnbreiten/-höhen, automatische G-Code-Erzeugung und Abbruch. 359 lokale Tests, NAS 357 bestanden/2 Node-Tests lokal erfolgreich; Desktop/PWA geprüft. Native Daten und Archivoriginale erhalten, ein bestätigter Rootort ergänzt.

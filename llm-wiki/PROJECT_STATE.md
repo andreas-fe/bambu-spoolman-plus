@@ -1,8 +1,20 @@
 # Projektstand
 
-## 2026-11-30 · Wiederherstellungsziel Hauptverzeichnis
+## 2026-11-30 · Root-Restore und G-Code-Vorschauen produktiv bestätigt
 
-Betreiberwunsch umgesetzt: `/` als Vorgabe in gemeinsamer Desktop-/PWA-Auswahl, altem Einzelkartenpfad und Backend-Fallback. Andere erlaubte Ziele weiter bewusst wählbar. Zusätzlich gemeldeten FTPS-Restorefehler untersucht: alter Code scheitert auch mit explizitem Rootziel; zugehörige temporäre Dateien rein lesend nicht mehr gefunden. Ein geschützter Wiederherstellungsversuch derselben Nutzerdatei ins Root war noch erfolglos. Neuer Kandidat löst möglichen TLS-Abschluss-EOF nach vollständigem Senden nur per neuer Vollprüfung auf, ohne erneuten Upload. G-Code-PNG nun gefüllte Extrusionskörper mit denselben Breiten/Höhen wie die 3D-Ansicht; Cacheversion gezielt erneuert. 357 Tests lokal bestanden; NAS 355 bestanden/2 Node-Tests lokal erfolgreich. Erstes Deployment `restore-root-20261130` gesund und Daten erhalten; realer Restore mit präziser Diagnose noch Timeout während Upload. A1-spezifischer manueller TLS-Datenabschluss statt `storbinary()`-unwrap sowie eigene Daten-/Flush-Zeitlimits als Folgekorrektur in Prüfung.
+`bambu-spoolman-plus:restore-ftps-20261130` läuft gesund; vollständiger Bridge-Code `233b855` per SHA-256 bestätigt, PR #6. Ursprünglicher Branch/HEAD und vorhandene uncommittete Änderungen erhalten.
+
+- Wiederherstellungsziel standardmäßig Hauptverzeichnis `/`, auf Desktop/PWA sowie in Einzel-/Mehrfachaktion und API-Fallback. Andere erlaubte Ziele weiter bewusst wählbar.
+- Gemeldeter Restorefehler mit altem Stand auch bei explizitem Rootziel reproduziert. Gedrosselte 64-KiB-Fortschrittsanzeige war kein Beweis für die tatsächlich gesendete Gesamtmenge. Präzise Diagnose im Zwischenstand bestätigte Timeout beim bisherigen Upload. A1-Adapter sendet verschlüsselt in begrenzten Blöcken, schließt den Datenkanal ohne wartendes TLS-unwrap und liest danach die Abschlussantwort. Eigene Daten-/Flush-Zeitlimits. Unklaren Abschluss nur nach vollständig gesendeten Bytes durch frisches vollständiges Rücklesen auflösen, niemals automatisch erneut STOR senden.
+- Reale zuvor fehlgeschlagene Nutzerdatei über bestehenden geschützten Job erfolgreich ins Root wiederhergestellt: **1/1, 668.978 Bytes**, vollständiger Größen-/SHA-Vergleich vor Veröffentlichung und erneut danach. Eindeutiger neuer Archivname, nichts überschrieben, kein Druck. Drucker-/Archivtags erkennen den neuen Ort. Alle Archivoriginale unverändert; genau eine bestätigte Wiederherstellungsassoziation ergänzt.
+- G-Code-Bildvorschau mit gefüllten Extrusionskörpern, Bahnbreite/Schichthöhe wie im 3D-Betrachter und Tiefenverdeckung; fehlende Maße weiter angenähert. Roh-G-Code-Bildcache gezielt versioniert. Automatische Vorschau berücksichtigt `.gcode`, seriell/asynchron/abbrechbar; Bilderzeugung vor erstem Detailaufruf synthetisch bestätigt.
+- 359 isolierte Python-Tests lokal; NAS Python 3.11 **357 bestanden, zwei Node-Tests mangels Node übersprungen/lokal erfolgreich**. Desktop-/PWA-Browserprüfung einschließlich Root-Standard, automatischer G-Code-Erzeugung und mobiler Bild-/3D-Ansicht erfolgreich. Adaptertest prüft Datenkanalschluss vor FTP-Antwort, kein TLS-unwrap und kein Erfolg nach abgebrochenem Schreiben; Bildtest prüft Flächenzuwachs mit Bahnbreite.
+- Vor Umschaltung frischer verbundener IDLE mit Null-Heizsollwerten/Phase und begrenztem passivem AMS-/RFID-Nachweis; Listener beendet, keine offenen Jobs/Transfers. Vollständige Sicherungen/Altimages, zweite Prüfsummenkopie und getrennte Inventar-/Archiv-Testrestores bestätigt. Bei unterbrochenem Umschaltaufruf Konfiguration/Quell-/Containerstand geprüft und kontrolliert vervollständigt; aktuelle Daten nie zurückgesetzt. Finale gestoppte SQLite-/Archivkopien separat doppelt geprüft, unveränderten bereits verifizierten Quell-/Konfigurationssnapshot wiederverwendet.
+- Alle Mounts, drei Netze, Ports, Inventarmodus/Echtbetrieb sowie native Bestands-/AMS-/Profil-/Journal-/Kosten-/Einstellungstabellen erhalten. Vorhandene Abschalt-Fehlversuchssperre nicht zurückgesetzt. Health/Quellstand/Daten sowie Speicherortvergleich produktiv geprüft. Tunnel/MCP weiter beendet. Keine Druck-/AMS-/Licht-/Tapo-Aktion, keine produktive Datei gelöscht.
+
+Rollback: vorheriges Image/Quellen/Compose erhalten, aktuelle Inventar-/Archivdaten und die erfolgreich wiederhergestellte Druckerdatei nicht durch Altbackups überschreiben. OctoPrint-Vergleich als Betreiberhinweis für weitere Kompatibilitätsprobleme festgehalten; aktueller Transfer bereits erfolgreich, keine zusätzliche Integration daraus.
+
+[Bedienung](../docs/nas-archive.md) · [Betrieb](operations.md#root-restore-und-g-code-vorschauen-produktiv)
 
 ## 2026-11-30 · Archividentität, Löschort und G-Code-Vorschau produktiv
 
@@ -182,4 +194,3 @@ Während der Wiki-Erstellung änderte sich `DEPLOYMENT.md` außerhalb der Schrei
 
 Prüfergebnisse dieser Runde stehen im [Wiki-CHANGELOG](CHANGELOG.md).
 
-2026-11-30: G-Code auch in automatische Vorschauen aufgenommen, Erzeugung seriell und abbrechbar; synthetischer Browsertest erwartet PNG vor dem ersten manuellen Detailaufruf.
