@@ -31,7 +31,8 @@ def register_actions(app,storage,decode,cache,refresh_idle,blocked,handlers,hist
         with cache.lock:
             row=cache.db.execute('SELECT data FROM storage_metadata WHERE key=? AND created>?',(cache.key(entry),time.time()-30*86400)).fetchone()
         data=json.loads(row[0]) if row else None
-        if data and data.get('raw_gcode') and data.get('gcode_preview_version')!=2:return None
+        if data and data.get('raw_gcode'):
+            for plate in data['plates']:plate['preview']=None
         return data if data and data.get('metadata_version')==METADATA_VERSION else None
     class Cancelled(Exception):pass
     def check(job):
@@ -125,11 +126,8 @@ def register_actions(app,storage,decode,cache,refresh_idle,blocked,handlers,hist
             else:job['received']=entry['size']
             job['phase']='metadata';data.seek(0);raw_gcode=entry['name'].lower().endswith('.gcode')
             if raw_gcode:
-                from .gcode_preview import metadata as raw_metadata, model as raw_model, thumbnail
+                from .gcode_preview import metadata as raw_metadata, model as raw_model
                 metadata=raw_metadata();job['phase']='building';result=raw_model(data,metadata,lambda:check(job));check(job)
-                image=thumbnail(result,lambda:check(job));cache.put(entry,image,'image/png')
-                import base64
-                metadata['plates'][0]['preview']='data:image/png;base64,'+base64.b64encode(image).decode()
                 save_model(cache,entry,1,result)
             else:metadata=inspect_archive(data)
             check(job)

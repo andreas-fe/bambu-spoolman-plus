@@ -5,6 +5,17 @@ async function selectNames(names){await page.evaluate(names=>{selected.clear();f
 async function deleteSelected(target){await page.locator('#delete-files').click();await page.locator('#delete-review').waitFor({state:'visible'});await page.selectOption('#delete-location',target);await page.locator('#delete-ack').check();await page.locator('#delete-confirm').click()}
 await page.goto('http://127.0.0.1:5089/storage');await page.waitForFunction(()=>locationScan!==null);assert.equal(await page.locator('#show-printer-cache').isChecked(),false);await page.getByRole('tab',{name:'Beide',exact:true}).click();await page.waitForFunction(()=>locationScan!==null);assert.equal(await page.evaluate(()=>browserFiles().length),0);await page.locator('#show-printer-cache').check();assert.equal(await page.evaluate(()=>browserFiles().length),3);await page.getByRole('tab',{name:'Drucker',exact:true}).click();await page.selectOption('#file-folder','/cache');await page.waitForFunction(()=>files.length===3&&locationScan!==null&&!busy);assert.equal(await page.locator('#archive-restore-folder').inputValue(),'/');
 await page.locator('#file-rows tr').filter({hasText:'toolpath.gcode'}).scrollIntoViewIfNeeded();await page.evaluate(()=>{byId('auto-previews').checked=true;queueVisiblePreviews()});await page.waitForFunction(()=>files.find(f=>f.name==='toolpath.gcode')?.preview_url&&!busy);await page.evaluate(()=>{byId('auto-previews').checked=false;queueVisiblePreviews()});assert.equal(await page.locator('#file-rows tr').filter({hasText:'toolpath.gcode'}).locator('img.file-preview').count(),1);
+// The automatic PNG must match the interactive renderer's initial frame at the same size.
+const capture=await page.evaluate(async()=>{
+ const file=files.find(f=>f.name==='toolpath.gcode');
+ const data=await storageJSON('/storage/model',{method:'POST',body:new URLSearchParams({file:file.token,plate:'1',csrf_token:csrf})});
+ const canvas=document.createElement('canvas');canvas.style.width='480px';canvas.style.height='360px';
+ document.body.append(canvas);
+ const viewer=createModelViewer(data.model,canvas);
+ try{return {matches:file.preview_url===canvas.toDataURL('image/png'),solid:viewer.solid}}
+ finally{viewer.dispose();canvas.remove()}
+});
+assert.deepEqual(capture,{matches:true,solid:true});
 for(let i=0;i<2;i++){await selectNames(['model.gcode.3mf']);await page.getByRole('button',{name:'Auswahl ins Archiv kopieren',exact:true}).click();await waitJob();assert.equal(await page.evaluate(()=>archiveFiles.length),1)}
 await selectNames(['second.gcode.3mf']);await page.getByRole('button',{name:'Auswahl ins Archiv kopieren',exact:true}).click();await waitJob();assert.equal(await page.evaluate(()=>archiveFiles.length),1);
 await page.getByRole('tab',{name:'Beide',exact:true}).click();await page.waitForFunction(()=>locationScan!==null);assert.equal(await page.locator('#file-rows tr').count(),3);assert.equal(await page.locator('#file-rows .source-archive').count(),2);assert.equal(await page.locator('#file-rows .source-printer').count(),3);

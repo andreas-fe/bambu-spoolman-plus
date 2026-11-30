@@ -13,7 +13,7 @@ function filteredFiles(){const query=byId('file-search').value.toLocaleLowerCase
 function saveFileView(){try{localStorage.setItem('plus-file-view',byId('file-view').value)}catch{}renderFiles()}
 function selectFilteredFiles(){if(busy)return;selected.clear();for(const f of filteredFiles())if(!f.blocked)selected.add(f.token);hideDeleteReview();renderFiles();updateSelectionActions()}
 function cancelDetailLoad(load=detailLoad){if(!load||load.complete)return;load.cancelled=true;const body=new URLSearchParams({file:load.file,viewer:load.viewer,csrf_token:csrf});if(load.ticket)body.set('ticket',load.ticket);fetch('/storage/details/cancel',{method:'POST',body,keepalive:true}).catch(()=>{});if(detailLoad===load)detailLoad=null}
-function closeFileDetails(){if(startingPrint)return;resetModelPreview();cancelDetailLoad();detailGeneration++;byId('file-detail').close();detailReview=null}
+function closeFileDetails(){if(startingPrint)return;resetModelPreview();cancelDetailLoad();detailGeneration++;byId('file-detail').close();detailReview=null;queueVisiblePreviews()}
 function invalidatePrintReview(){detailReview=null;byId('print-start-review').hidden=true;byId('start-bed-clear').checked=false;byId('preflight-results').hidden=true}
 function detailStatus(message){byId('detail-status').textContent=message}
 async function storageJSON(path,options={}){const r=await fileFetch(path,options),d=await r.json();if(!r.ok)throw Error(d.error||'Abfrage fehlgeschlagen.');return d}
@@ -38,7 +38,21 @@ async function showFileDetails(file){
    data=await storageJSON('/api/storage/details?ticket='+encodeURIComponent(ticket));
   }
   if(generation!==detailGeneration){cancelDetailLoad(load);return}load.complete=true;if(data.state==='cancelled')throw Error('Dateiprüfung abgebrochen.');if(data.state==='error')throw Error(data.error);
-  applyDetailMetadata(data.metadata,true);if(data.metadata.raw_gcode){file.preview_url='/storage/thumbnail?v=3&file='+encodeURIComponent(file.token);renderFiles()}
+  if(data.metadata.raw_gcode){
+   load.complete=false;load.ticket=null;
+   try{
+    const image=await renderGcodeImage(file,load);
+    if(generation!==detailGeneration)return;
+    data.metadata.plates[0].preview=image;
+    file.preview_url=image;
+    renderFiles();
+   }catch(e){
+    cancelDetailLoad(load);
+    if(generation!==detailGeneration)return;
+    data.metadata.plates[0].warnings.push('3D-Vorschaubild konnte nicht erzeugt werden.');
+   }
+  }
+  applyDetailMetadata(data.metadata,true);
   detailStatus(file.name.toLowerCase().endsWith('.gcode')?'Aus Druckwegen erzeugte Vorschau. Material/Farbe/Profil unbekannt; keine Druckfreigabe.':file.location==='archive'?'NAS-Datei geprüft. Zum Drucken zuerst zurück auf den Drucker übertragen und dort AMS/Material prüfen.':file.blocked?'Druckstart gesperrt: '+file.blocked:contextError?'Dateidetails geladen. Druckstart nicht verfügbar: '+contextError:'Dateidetails geprüft. Druckplatte und Filamentzuordnung prüfen.');
  }catch(e){cancelDetailLoad(load);if(generation===detailGeneration){detailReady=false;byId('start-review-button').disabled=true;detailStatus(e.message)}}
 }
