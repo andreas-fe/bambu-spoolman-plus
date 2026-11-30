@@ -125,3 +125,5 @@ Restore-Nachbesserung in Prüfung: neue Kontroll-/Datenverbindung für vollstän
 2026-11-30 produktiv bestätigt: `restore-ftps-20261130`, Code `233b855`. Standard-Restoreziel Hauptverzeichnis, A1-TLS-Uploadabschluss und frische Vollverifikation; echte Wiederherstellung der betroffenen Nutzerdatei 1/1 mit 668.978 Bytes erfolgreich, kein Druck/Überschreiben. G-Code-PNG mit gefüllten Bahnbreiten/-höhen, automatische G-Code-Erzeugung und Abbruch. 359 lokale Tests, NAS 357 bestanden/2 Node-Tests lokal erfolgreich; Desktop/PWA geprüft. Native Daten und Archivoriginale erhalten, ein bestätigter Rootort ergänzt.
 
 2026-11-30: Das G-Code-PNG wird mit dem [gemeinsamen WebGL-Renderer](../bridge/model_renderer.py) aus dem ersten 3D-Bild erstellt. Desktop und PWA geprüft, inklusive pixelgleichem Vergleich am Desktop. 358 lokale Python-Tests bestanden.
+
+- 2026-11-30: Speicherübersicht mit NAS-Volumebelegung, frei verfügbarem Platz, Archivgröße und Summe der gefundenen Druckdateien ergänzt.
