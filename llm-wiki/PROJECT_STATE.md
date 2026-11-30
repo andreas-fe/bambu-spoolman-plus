@@ -1,8 +1,14 @@
 # Projektstand
 
+## 2026-11-30 · Speicherbrowser-Dokumentation
+
+[Bedienung mit Desktop- und PWA-Screenshots](../docs/storage-browser.md) und [Verarbeitungsdiagramme](../docs/flows/processing.md#vorschau-von-druckerdateien-und-nas-archiven) ergänzen den Implementierungsstand. Im isolierten Dokumentationslauf wurde ein synthetisches G-Code-PNG in Chromium erstellt und in der PWA bei gesperrter Modellroute aus dem gemeinsamen Cache geladen. Die Geräte- und Releaseprüfungen stehen in den nachfolgenden Einträgen.
+
 ## 2026-11-30 · Automatische Vorschau ohne Seitensperre
 
 Die automatische Vorschau lädt seriell im Hintergrund und aktualisiert die betroffene Zeile. Suche und Auswahl bleiben bedienbar. Manuelle Dateiaktionen erhalten Vorrang. Ein laufender automatischer FTPS-Lesezugriff bzw. G-Code-Modellauftrag wird abgebrochen, bevor die Oberfläche mit der Dateiaktion fortfährt. Der bestehende Zugriffsschutz gilt weiter. 360 lokale Python-Tests bestanden. Der Browsertest hält eine Vorschauanfrage absichtlich offen und prüft Suche, Auswahl und anschließendes Aktualisieren.
+
+Produktiv als `preview-priority-20261130` aus `549019b` bereitgestellt. 358 NAS-Tests bestanden, zwei Node-Tests lokal bestanden. Health und Desktop-/PWA-Speicherrouten geprüft. [PR #12](https://github.com/andreas-fe/bambu-spoolman-plus/pull/12) zusammengeführt.
 
 ## 2026-11-30 · Vorschaubilder ohne Ablaufdatum
 

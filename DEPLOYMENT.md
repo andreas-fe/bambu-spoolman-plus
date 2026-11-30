@@ -2,7 +2,13 @@
 
 Stand: 30. November 2026. Das Repository enthält den geprüften Plus-Quellstand einschließlich aller neuen Python-Module. Persönliche Infrastruktur, Gerätezugänge, Bestandszahlen, private Sicherungspfade werden nicht veröffentlicht. Referenz-Image-Tags dienen als nachvollziehbare Versionsbezeichnungen, nicht als Zugangsdaten.
 
-## Aktueller Produktivstand: Root-Restore und G-Code-Vorschauen
+## Aktueller Produktivstand · Speicherbrowser und Hintergrundvorschauen
+
+`bambu-spoolman-plus:preview-priority-20261130` aus `549019b` wurde am 30. November 2026 bereitgestellt. Releaseprüfung: 360 Tests lokal bestanden, im isolierten NAS-Testimage 358 bestanden und zwei Node-Prüfungen dort übersprungen. Beide bestanden lokal. Health und Speicheransichten in Desktop und PWA wurden nach der Umschaltung geprüft. Die automatische Bildvorschau weicht manuellen Dateiaktionen aus. Bereits gespeicherte Bilder bleiben erhalten, solange ihre Quelle bestätigt vorhanden ist.
+
+Die Screenshots der Dokumentationsrunde wurden anschließend lokal mit synthetischen Daten erzeugt. [Speicherbrowser mit Screenshots](docs/storage-browser.md) · [Verarbeitungsdiagramme](docs/flows/processing.md#vorschau-von-druckerdateien-und-nas-archiven) · [Betriebsnachweis](llm-wiki/PROJECT_STATE.md#2026-11-30--automatische-vorschau-ohne-seitensperre)
+
+## Vorheriger Produktivstand: Root-Restore und G-Code-Vorschauen
 
 `bambu-spoolman-plus:restore-ftps-20261130`, Code `233b855`, gesund und vollständig per SHA bestätigt. Hauptverzeichnis als Restorevorgabe; A1-TLS-Uploadabschluss korrigiert, frische vollständige Rückleseprüfung vor und nach Veröffentlichung. Tatsächlicher zuvor fehlgeschlagener Restore erfolgreich: 1/1, 668.978 Bytes, eindeutiger neuer Name, kein Druck/Überschreiben.
 

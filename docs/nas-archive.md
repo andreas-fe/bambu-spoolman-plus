@@ -1,6 +1,6 @@
 # NAS-Druckarchiv, Diagnose und Geräteautomatiken
 
-Stand: 30. November 2026. Produktiv bereitgestellt: `bambu-spoolman-plus:restore-ftps-20261130`, Quellcode-Commit `233b855` (Erweiterung über PR #6). Container gesund, MQTT und FTPS lesend verbunden; vollständiger Quellstand per SHA-256 bestätigt. Der anfängliche Offline-Blocker wurde nach Einschalten durch den Betreiber und frischer Leerlaufprüfung aufgehoben. Prüf-/Betriebsstand: [Deployment](../DEPLOYMENT.md).
+Stand: 30. November 2026. Der jüngste dokumentierte Produktivstand ist `bambu-spoolman-plus:preview-priority-20261130` aus `549019b`. Die A1-Rückübertragung wurde im früheren Stand `restore-ftps-20261130` am Gerät verifiziert. [Speicherbrowser mit Screenshots](storage-browser.md) · [Dateitransfer als Flussdiagramm](flows/processing.md#kopieren-verschieben-und-wiederherstellen) · [Prüf- und Betriebsstand](../DEPLOYMENT.md).
 
 ## Bestehende Speicherverwaltung erweitern
 

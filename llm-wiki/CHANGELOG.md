@@ -1,6 +1,12 @@
 # Wiki-Änderungen
 
 
+## 2026-11-30 · Speicherbrowser und Verarbeitung dokumentiert
+
+- [Bedienung und Screenshots](../docs/storage-browser.md) für Desktop, PWA, G-Code-Betrachter und Kartengröße ergänzt.
+- [Verarbeitungsdiagramme](../docs/flows/processing.md#vorschau-von-druckerdateien-und-nas-archiven) für Vorschaupriorität, Bereinigung, Archivierung und Restore ergänzt. Architektur, Betriebsstand und Querverweise abgeglichen.
+- Die neuen Aufnahmen verwenden eine isolierte Browser-Fixture. Sie dokumentieren den simulierten Speicherbrowser einschließlich gemeinsam genutztem G-Code-Bildcache.
+
 ## 2026-11-29 · NAS-Archiv und geprüfte Geräteoptimierungen produktiv
 
 `bambu-spoolman-plus:nas-archive-20261129` läuft gesund; vollständiger Bridge-Quellstand per SHA-256 bestätigt. Quellcode-Commit `c292a34` auf dem erweiterten Draft-PR #3; ursprünglicher lokaler Branch/HEAD und alle vorbestehenden uncommitteten Änderungen erhalten. Anfangsblocker Offline-Drucker nach Einschalten durch den Betreiber aufgehoben: bestehende MQTT-Verbindung frisch `IDLE`, Heizsollwerte und AMS-/RFID-Status 0, keine aktive Sonderphase. Ein begrenzter rein lesender Zusatzlistener bestätigte diese Felder und wurde danach beendet; keine zweite permanente Verbindung.
