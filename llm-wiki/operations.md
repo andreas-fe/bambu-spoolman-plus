@@ -12,6 +12,16 @@ Codequellen: [Dockerfile](../bridge/Dockerfile), [Compose](../docker-compose.yml
 - Nach Restore zuerst Backend, DRY_RUN, offene/unklare Aufträge, Zuordnungen und Abschaltautomatik prüfen. Unklare externe Buchungen oder Schaltversuche nicht einfach erneut auslösen.
 - Proxy/TLS ist optional über [Proxy-Beispiel](../docker-compose.proxy.example.yml); ein bestehendes Netz und Zugangsregeln müssen passen. PWA-Installation/Push benötigen passenden sicheren Browserkontext. Keine öffentliche Freigabe durch Wiki-Auftrag.
 
+## Archivkorrekturen und G-Code produktiv
+
+2026-11-30: `bambu-spoolman-plus:storage-fix-20261130`, Code `7c22587`, gesund und vollständig per SHA-256 bestätigt. Vor Stop verbundener frischer IDLE, Null-Heizsollwerte/Phase und passiver MQTT-Nachweis AMS/RFID 0. Begrenzter Zusatzlistener beendet; keine offenen Jobs/Transfers/Datei-/Kamerasitzung. Vorhandene Fehlversuchssperre der 30-Minuten-Automatik unverändert erhalten, nicht für Deployment reaktiviert.
+
+Konfiguration, Quellen, Compose, Altimage und sämtliche Daten/Archivbytes gesichert. SQLite-Backup-API, Hashprüfung, zweite lokale Kopie und getrennte verlustfreie Inventar-/Archiv-Testrestores bestätigt, einschließlich finaler Sicherung bei gestoppter Bridge. Eine unterbrochene große Sicherungsübertragung vor Wechsel separat vollständig vervollständigt/nachverifiziert. Alle Mounts/Netze/Ports/Modi/Einstellungen und nativen Tabellen unverändert; Archivdatensätze, Quellassoziationen und alle Dateihashes erhalten. Keine automatische Altduplikat-Löschung.
+
+354 lokale Tests; NAS Python 3.11 352 bestanden/2 Node-Tests lokal erfolgreich. Synthetische Desktop/PWA-Prüfung einschließlich Dedup-Move, Speicherort-Löschdialog/Fehlerfreigabe, Cachefilter und mobilem G-Code-PNG/3D bestanden. Produktiv neue Oberflächenbestandteile, Health/Inventar/Geräte/Speicher, tatsächlicher Speicherortvergleich und lokale NAS-3MF-Details rein lesend bestätigt. Kein produktiver Upload-/Lösch-/Geräte-Schreibtest; Tunnel/MCP beendet, Variablen fehlen.
+
+Rollback ohne Datenüberschreiben: vorheriges `nas-browser-20261129` mit gesicherten Quellen/Compose/Umgebung starten, aktuelle Inventar-/Archivdaten erhalten. Lokale Löschreste `.deleting` zuerst mit neuem Code/Index abgleichen: bei noch indexierter Datei wiederherstellen, bei bereits gelöschtem Indexeintrag Bereinigung abschließen. Nicht manuell alte Indexkopien über neue Dateien legen. Vor beabsichtigter Altduplikat-Bereinigung UI-Bestätigung und vollständige Hashprüfung abwarten. [Bedienung und Grenzen](../docs/nas-archive.md).
+
 ## Mehrfachauswahl und gemeinsame Archivansicht produktiv
 
 2026-11-29: `bambu-spoolman-plus:nas-browser-20261129`, vollständiger Quellstand `85db74e`, gesund und per SHA-256 bestätigt. Zusätzliche Erweiterung nach Merge von PR #3, über PR #4 veröffentlicht. Vor Stop frischer verbundener IDLE und positiv bestätigter Idle-Countdown; keine offenen Aufträge/Archivjobs/FTPS-/Kameraverbindung. Bisherige Konfiguration, Quellen, Compose und `nas-archive-20261129`-Image gesichert. Produktive Archivdatei samt Index und Originalbytes mit voller Prüfsumme geschützt gesichert, zweite Kopie verifiziert. Finale gestoppte konsistente SQLite-Sicherungen, separater verlustfreier Inventarrestore und Archivrestore mit neuer additiver Tabelle erfolgreich.

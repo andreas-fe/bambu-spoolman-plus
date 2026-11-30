@@ -1,6 +1,6 @@
 # NAS-Druckarchiv, Diagnose und Geräteautomatiken
 
-Stand: 29. November 2026. Produktiv bereitgestellt: `bambu-spoolman-plus:nas-browser-20261129`, Quellcode-Commit `85db74e` (Erweiterung von zusammengeführtem PR #3, neuer PR #4). Container gesund, MQTT und FTPS lesend verbunden; vollständiger Quellstand per SHA-256 bestätigt. Der anfängliche Offline-Blocker wurde nach Einschalten durch den Betreiber und frischer Leerlaufprüfung aufgehoben. Prüf-/Betriebsstand: [Deployment](../DEPLOYMENT.md).
+Stand: 30. November 2026. Produktiv bereitgestellt: `bambu-spoolman-plus:storage-fix-20261130`, Quellcode-Commit `7c22587` (Erweiterung über PR #5). Container gesund, MQTT und FTPS lesend verbunden; vollständiger Quellstand per SHA-256 bestätigt. Der anfängliche Offline-Blocker wurde nach Einschalten durch den Betreiber und frischer Leerlaufprüfung aufgehoben. Prüf-/Betriebsstand: [Deployment](../DEPLOYMENT.md).
 
 ## Bestehende Speicherverwaltung erweitern
 
@@ -118,3 +118,5 @@ Schon vorhandene doppelte Kopien werden in der Liste als ein Modell zusammengefa
 Reine `.gcode` erhalten einen begrenzten, asynchronen **Druckweg-Vorschau & 3D**-Leser. Die vorhandene 3MF-Geometrieauswertung wird ohne Ausführen von Befehlen wiederverwendet. Erzeugtes PNG ist eine aus Druckwegen abgeleitete isometrische Darstellung, keine originale Sliceransicht; für das kleine Bild werden höchstens 12.000 Segmente verwendet. Die interaktive Ansicht behält die bestehenden Kontur-/Segment-/Zeitgrenzen. Material/Farbe/Profil sind unbekannt, Linienbreiten angenähert. Keine Druckfreigabe oder vollständige Materialprüfung aus diesen Daten. Dateien ohne darstellbare Extrusion oder mit unzulässigen Koordinaten/Einheiten werden abgelehnt. Grenze 128 MiB, temporäre Dateien statt vollständiger RAM-Kopie; lokale NAS-G-Code-Dateien benötigen keine Druckerverbindung.
 
 Quellen: [Inhaltsidentität und Löschjobs](../bridge/nas_archive.py), [gemeinsame Tags/Dialog](../bridge/storage_browser_ui.py), [G-Code-Vorschau](../bridge/gcode_preview.py). Prüf-/Deploymentstand im aktuellen Projektstand; frühere Prüfzahlen bleiben historisch.
+
+Produktivprüfung dieser Korrektur: 354 isolierte Tests lokal, NAS Python 3.11 352 bestanden/2 Node-Tests lokal erfolgreich. Desktop/PWA mit Cachefilter, Deduplizierung, Move-Quellbindung, sofortigem Orts-Löschdialog/Fehlerbehandlung und mobilem G-Code-PNG/3D geprüft. Hauptcontainer gesund; alle nativen Daten/Einstellungen und vorhandenen Archivdatensätze/Bytes unverändert, vollständige Quellen per SHA bestätigt. Keine produktive Lösch-/Upload-Aktion. Bisherige Abschalt-Fehlversuchssperre bewusst erhalten; Details im Betriebsnachweis.

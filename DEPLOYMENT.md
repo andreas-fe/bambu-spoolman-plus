@@ -1,8 +1,14 @@
 # Deployment und Prüfstand
 
-Stand: 29. November 2026. Das Repository enthält den geprüften Plus-Quellstand einschließlich aller neuen Python-Module. Persönliche Infrastruktur, Gerätezugänge, Bestandszahlen, private Sicherungspfade werden nicht veröffentlicht. Referenz-Image-Tags dienen als nachvollziehbare Versionsbezeichnungen, nicht als Zugangsdaten.
+Stand: 30. November 2026. Das Repository enthält den geprüften Plus-Quellstand einschließlich aller neuen Python-Module. Persönliche Infrastruktur, Gerätezugänge, Bestandszahlen, private Sicherungspfade werden nicht veröffentlicht. Referenz-Image-Tags dienen als nachvollziehbare Versionsbezeichnungen, nicht als Zugangsdaten.
 
-## Aktueller Produktivstand: Mehrfacharchivierung und gemeinsame Quellenansicht
+## Aktueller Produktivstand: Archivkorrekturen und G-Code
+
+`bambu-spoolman-plus:storage-fix-20261130` ist gesund, vollständiger Bridge-Code `7c22587` per SHA-256 bestätigt. Identische Archivbytes werden wiederverwendet; gemeinsame Tags, expliziter modaler Löschort, bewusst zuschaltbarer Druckcache und erzeugte G-Code-Bild-/3D-Vorschau integriert.
+
+354 lokale Tests, NAS Python 3.11 352 bestanden/2 Node-Tests lokal erfolgreich. Desktop-/PWA-Browserprüfung einschließlich Speicherort-Löschen mit Fehlerbehandlung und mobilem G-Code-PNG/3D bestanden. Vor Wechsel frischer positiver Leerlauf, keine offenen Jobs/Transfers; vollständige doppelt verifizierte Sicherungen samt finalem SQLite-Backup und separatem Inventar-/Archiv-Testrestore. Alle Mounts/Netze/Ports/Modi/Einstellungen und nativen Tabellen erhalten; sämtliche Archivdatensätze und Bytes unverändert. Bestehende Abschalt-Fehlversuchssperre nicht zurückgesetzt. Tunnel/MCP aus. Nur lesende Produktivprüfung, kein realer Lösch-/Upload-/Hardware-Schreibtest. Altimage/Quellen/Compose als Rückweg erhalten; aktuelle Daten niemals überschreiben. [Betriebsnachweis](llm-wiki/operations.md#archivkorrekturen-und-g-code-produktiv).
+
+## Vorheriger Produktivstand: Mehrfacharchivierung und gemeinsame Quellenansicht
 
 `bambu-spoolman-plus:nas-browser-20261129` ist gesund; Bridge-Code `85db74e` vollständig per SHA-256 bestätigt. 345 lokale Tests, NAS Python 3.11: 343 bestanden/2 Node-Tests dort übersprungen und lokal bestanden. Desktop-/PWA-Browserprüfung für Stapelaktionen, Quellenreiter/-farben, NAS-Bilder/Details/3D und Layout erfolgreich.
 
