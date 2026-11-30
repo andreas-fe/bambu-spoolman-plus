@@ -1,5 +1,19 @@
 # Projektstand
 
+## 2026-11-29 · Mehrfachauswahl und gemeinsame Archivansicht produktiv
+
+`bambu-spoolman-plus:nas-browser-20261129` läuft gesund; vollständiger Bridge-Quellstand `85db74e` per SHA-256 bestätigt. PR #3 bereits zusammengeführt, Erweiterung über PR #4. Ursprünglicher lokaler Arbeitsbaum/HEAD und vorhandene Änderungen erhalten.
+
+- Drucker/NAS-Archiv/Beide mit gleicher Liste/Kacheln, Quellenfarben Blau/Grün plus Beschriftung; lokale NAS-Bilder/Details/Platten/3D ohne FTPS, direkter NAS-Druckstart gesperrt. Datierter Speicherortvergleich ist ausdrücklich nur Metadatenvergleich; Offline/fehlende Verzeichnisse bleiben unbekannt.
+- Stapel 1–50 für Kopieren, zweistufiges Verschieben, Wiederherstellen und bestätigtes Originalentfernen. Gemeinsame Sperre bis Stapelende; Teilfehler/Abbruch stoppen den Rest, bestätigte Ergebnisse bleiben erhalten. Vorhandenes Mehrfachlöschen für Druckeroriginale geprüft, Umbenennen weiterhin einzeln. Videos ebenfalls mehrfach markierbar.
+- 345 isolierte Python-Tests lokal; NAS Python 3.11: 343 bestanden, zwei Node-Tests dort übersprungen und lokal erfolgreich. Synthetische Chromium-Prüfung Desktop 1440×1000/PWA 390×844 einschließlich Mehrfachkopie/-restore/-löschen, zweistufigem Mehrfachverschieben, NAS-Details/Bild/3D, Reitern/Quellenfarben/Abgleich und keinem horizontalen Überlauf bestanden.
+- Vor Wechsel frischer verbundener IDLE mit positiv bestätigter Leerlaufzählung, keine offenen Aufträge/Archivjobs oder Datei-/Kameraverbindung. Quellen, Konfiguration, Hauptdatenbanken und bisheriges Image gesichert; nun vorhandene Archivdatei samt Index/Originalbytes gesondert gehasht/gesichert. Finale gestoppte SQLite-Backup-API-Kopien, doppelte Prüfsummen und isolierter verlustfreier Inventar-/Archiv-Testrestore erfolgreich.
+- Sämtliche bisherigen Daten-/Archivmounts, drei Netze, Ports, interner Inventarmodus, Echtbetrieb und Umgebung erhalten; nur Image gewechselt. Alle nativen Tabellen/Einstellungen einschließlich Bestände, AMS-Bindungen, Profil-Erinnerungen, Journal und Kosten unverändert. Archivindex nur additive `printer_copies`-Tabelle, vorhandene Metadaten/Dateihashes erhalten.
+- Produktiv Health, Desktop/PWA/Inventar/Geräte/Speicher und neue Quellenansichten bestätigt; tatsächlicher Speicherortabgleich lesend erfolgreich und vorhandene NAS-3MF lokal auf Metadaten/Platten geprüft. Drucker verbunden/IDLE, Leerlaufabschaltung weiterhin aktiviert/30 Minuten. Tunnel/MCP beendet, Variablen fehlen. Keine produktive Dateiübertragung/-löschung und keine Druck-/AMS-/Licht-/Tapo-Aktion.
+- Rückweg zum vorherigen `nas-archive-20261129` samt Quellen/Compose/Umgebung vorbereitet, nicht benötigt. Aktuelle Inventar-/Archivdateien bei Rollback niemals überschreiben. Reale neue FTPS-Upload-/Video-/Löschtests sowie Smartphone-Tastatur/Screenreader bleiben separat offen.
+
+[Bedienung](../docs/nas-archive.md) · [Betriebsnachweis](operations.md#mehrfachauswahl-und-gemeinsame-archivansicht-produktiv)
+
 ## 2026-11-29 · NAS-Archiv und geprüfte Geräteoptimierungen produktiv
 
 `bambu-spoolman-plus:nas-archive-20261129` läuft gesund; vollständiger Bridge-Quellstand per SHA-256 bestätigt. Quellcode-Commit `c292a34` auf dem erweiterten Draft-PR #3; ursprünglicher lokaler Branch/HEAD und alle vorbestehenden uncommitteten Änderungen erhalten. Anfangsblocker Offline-Drucker nach Einschalten durch den Betreiber aufgehoben: bestehende MQTT-Verbindung frisch `IDLE`, Heizsollwerte und AMS-/RFID-Status 0, keine aktive Sonderphase. Ein begrenzter rein lesender Zusatzlistener bestätigte diese Felder und wurde danach beendet; keine zweite permanente Verbindung.

@@ -2,7 +2,7 @@
 
 [INDEX](../INDEX.md) · [Betrieb](../operations.md) · [Ausführliche Anleitung](../../docs/nas-archive.md)
 
-Stand 2026-11-29: `bambu-spoolman-plus:nas-archive-20261129` produktiv gesund; Code `c292a34`, Archivmount geprüft, A1 verbunden/IDLE, Daten erhalten.
+Stand 2026-11-29: `bambu-spoolman-plus:nas-browser-20261129` produktiv gesund; Code `85db74e`, Archivmount geprüft, A1 verbunden/IDLE, Daten erhalten.
 
 Quellen: [nas_archive.py](../../bridge/nas_archive.py) (`Archive`, `register_archive`), [nas_archive_ui.py](../../bridge/nas_archive_ui.py), [printer_storage](../../bridge/printer_storage.py), [operation_gate](../../bridge/operation_gate.py). Bestehender FTPS-Client, Zugriffssperre und signierte Quellauswahl werden wiederverwendet. Druck-/Bestands-/Kosten-/Profil-Erinnerungen bleiben getrennt.
 
@@ -13,3 +13,5 @@ API: `GET /api/storage/archive`, `POST /storage/archive/start`, `GET /api/storag
 Transferjobs halten dieselbe FileLock über ihre gesamte Laufzeit; manuelle und beide automatischen Abschaltungen reservieren exklusiv die Gegenseite. Auch der Tapo-Hilfsprozess prüft unmittelbar vor Off den Elternprozess. Archivende setzt die Geräte-Leerlaufzählung zurück. Diese Sperre koordiniert eigene Prozesse, keine externen Studio-/FTP-Clients; zufällige Restore-Namen reduzieren deren Kollisionsrisiko. Keinen atomaren No-replace-FTP-Befehl behaupten.
 
 Tests: [NAS-Archiv](../../tests/test_nas_archive.py), [Bridge-Schutz](../../tests/test_bridge.py), [Diagnose/Automatiken](../../tests/test_printer_insights.py), [Kamera-Reader](../../tests/test_camera_reconnect.py), [Browser](../../tests/ui/operations.cjs). Synthetischer 32-MiB-Videotransfer mit Python-Allokationspeak unter 4 MiB; kein realer NAS-/Drucker-Dateilöschtest. `/timelapse` wurde am Referenz-A1 lesend verifiziert und freigegeben; keine passende Aufnahme vorhanden. Reale Upload-/Rückübertragungs- und Video-Transferprüfung bleiben offen.
+
+2026-11-29, Erweiterung produktiv als `nas-browser-20261129` geprüft: gemeinsame Quellenreiter und farblich/textlich getrennte Drucker-/NAS-Zeilen, dieselben lokalen NAS-Details/Bilder/3D, bestätigte Stapelaktionen 1–50. Metadaten-Speicherortvergleich ist kein frischer Hashnachweis; unbekannte Druckerbestände bleiben unbekannt. [Bedienung und Prüfungen](../../docs/nas-archive.md), [gemeinsame Oberfläche](../../bridge/storage_browser_ui.py), [Stapeltest](../../tests/test_nas_archive.py). 345 lokale Tests, NAS 343 bestanden/2 Node-Tests lokal bestätigt; Produktivleseprüfung im Projektstand.

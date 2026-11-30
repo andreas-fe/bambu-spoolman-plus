@@ -2,7 +2,13 @@
 
 Stand: 29. November 2026. Das Repository enthält den geprüften Plus-Quellstand einschließlich aller neuen Python-Module. Persönliche Infrastruktur, Gerätezugänge, Bestandszahlen, private Sicherungspfade werden nicht veröffentlicht. Referenz-Image-Tags dienen als nachvollziehbare Versionsbezeichnungen, nicht als Zugangsdaten.
 
-## Aktueller Produktivstand: NAS-Archiv und Geräteoptimierungen
+## Aktueller Produktivstand: Mehrfacharchivierung und gemeinsame Quellenansicht
+
+`bambu-spoolman-plus:nas-browser-20261129` ist gesund; Bridge-Code `85db74e` vollständig per SHA-256 bestätigt. 345 lokale Tests, NAS Python 3.11: 343 bestanden/2 Node-Tests dort übersprungen und lokal bestanden. Desktop-/PWA-Browserprüfung für Stapelaktionen, Quellenreiter/-farben, NAS-Bilder/Details/3D und Layout erfolgreich.
+
+Vor Wechsel frischer positiver Leerlauf, keine offenen Jobs/Transfers; finale SQLite-Backup-API-Sicherung, Archivindex/Dateibytes vollständig gehasht, zweites Backup und getrennter Inventar-/Archiv-Testrestore erfolgreich. Alle bisherigen Mounts/Netze/Ports/Umgebung erhalten, ausschließlich Image geändert. Sämtliche nativen Tabellen/Einstellungen und vorhandene Archivdatei unverändert. Produktiv neue Ansichten, tatsächlicher Speicherortvergleich und lokale NAS-3MF-Metadaten/Platten lesend bestätigt; kein Produktiv-Upload/-Lösch-/Hardware-Schreibtest. Idle weiterhin aktiviert/30 Minuten; Tunnel/MCP aus. Rückweg zum vorherigen Image/Compose/Quellen erhalten, aktuelle Daten niemals zurückkopieren. [Betriebsnachweis](llm-wiki/operations.md#mehrfachauswahl-und-gemeinsame-archivansicht-produktiv).
+
+## Vorheriger Produktivstand: NAS-Archiv und Geräteoptimierungen
 
 `bambu-spoolman-plus:nas-archive-20261129` läuft gesund; vollständiges `bridge/` aus Quellcode `c292a34` per SHA-256 bestätigt. Vor Wechsel verbundener A1 in frischem IDLE, keine offenen Jobs/Transfers, Null-Heizsollwerte und unaktiver AMS-/RFID-/Phasenzustand lesend bestätigt. Vorheriger Offline-Blocker nach Einschalten durch den Betreiber aufgehoben. Bestehender Datenmount, drei Netze, Ports, internes Inventar und Echtbetrieb erhalten, genau ein Archivmount ergänzt. Kein Schemawechsel.
 

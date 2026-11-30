@@ -214,3 +214,115 @@ def test_video_download_ranges_and_remove_confirmation(setup):
     assert r.status_code==206 and r.data==b'2345'
     assert c.post('/storage/archive/start',data=dict(action='remove',id=key)).status_code==409
     assert not f.deleted
+
+
+def test_batch_copy_move_remove_and_restore(setup):
+    a,f,*_=setup;f.files['/cache/second.3mf']=b'second data'
+    entries=a.listing(f,'/cache');job=wait(a,a.start_batch('move',entries))
+    assert job['state']=='completed' and job['completed_files']==2 and len(job['result'])==2
+    assert not f.deleted and job['bytes']==job['total']
+    removed=wait(a,a.start_batch('remove',job['result']))
+    assert removed['state']=='completed' and len(f.deleted)==2
+    restored=wait(a,a.start_batch('restore',job['result']))
+    assert restored['state']=='completed' and len(restored['result'])==2
+    assert len(set(restored['result']))==2 and len(f.files)==2
+    marks,archived=a.compare_locations(a.listing(f,'/cache'),{'/cache'})
+    assert all(m['state']=='both' for m in archived.values())
+    assert all(any(m['match'] for m in v) for v in marks.values())
+
+
+def test_batch_prevalidation_failure_changes_nothing(setup):
+    a,f,*_=setup;f.files['/cache/second.3mf']=b'second'
+    entries=a.listing(f,'/cache');entries[1]['size']+=1
+    job=wait(a,a.start_batch('copy',entries))
+    assert job['state']=='failed' and not a.entries() and not f.deleted
+    with pytest.raises(ValueError):a.start_batch('copy',[entries[0]]*2)
+    with pytest.raises(ValueError):a.start_batch('copy',[])
+    with pytest.raises(ValueError):a.start_batch('copy',[entries[0]]*51)
+
+
+def test_batch_partial_failure_preserves_only_confirmed_results(setup):
+    a,f,*_=setup;f.files['/cache/second.3mf']=b'second';entries=a.listing(f,'/cache')
+    def change_second():
+        if len(a.entries())==1:f.files['/cache/second.3mf']=b'changed source'
+    f.hook=change_second
+    job=wait(a,a.start_batch('copy',entries))
+    assert job['state']=='failed' and job['completed_files']==1 and len(job['result'])==1
+    assert len(a.entries())==1 and not f.deleted and not a.storage.lock.locked()
+
+
+def test_batch_cancel_holds_interlock_and_never_deletes(setup):
+    a,f,*_=setup;f.files['/cache/second.3mf']=b'second'
+    def cancel():
+        assert a.storage.lock.locked()
+        assert not io_gate.enter('power')
+        for event in list(a.events.values()):event.set()
+    f.hook=cancel
+    job=wait(a,a.start_batch('move',a.listing(f,'/cache')))
+    assert job['state']=='cancelled' and not f.deleted and not a.entries()
+
+
+def test_location_comparison_does_not_claim_unknown_is_absent(setup):
+    a,f,*_=setup;key=copy(a,f)['result'];row=source(a,f)
+    assert a.compare_locations([row],{'/cache'})[1][key]['state']=='both'
+    assert a.compare_locations([dict(row,size=row['size']+1)],{'/cache'})[1][key]['state']=='different'
+    assert a.compare_locations([],set())[1][key]['state']=='unknown'
+    assert a.compare_locations([],{'/cache'})[1][key]['state']=='archive_only'
+
+
+def test_archive_details_preview_and_model_work_offline_without_ftps(tmp_path,monkeypatch):
+    import zipfile
+    from flask import Flask
+    from bridge.printer_storage import register_storage
+    from tests.test_model_preview import archive as sliced,wait as details_wait
+    f=FTP();data=io.BytesIO()
+    with zipfile.ZipFile(data,'w') as z:
+        z.writestr('Metadata/plate_3.png',b'\x89PNG\r\n\x1a\nsynthetic')
+        with zipfile.ZipFile(io.BytesIO(sliced('M83\nG1 X20 E1\nG1 Y20 E1\n'))) as source_zip:
+            for name in source_zip.namelist():z.writestr(name,source_zip.read(name))
+    f.files['/cache/model.gcode.3mf']=data.getvalue()
+    root=tmp_path/'archive';root.mkdir();monkeypatch.setenv('NAS_ARCHIVE_DIR',str(root))
+    original=Archive.__init__
+    def isolated(self,*args,**kwargs):kwargs['require_mount']=False;original(self,*args,**kwargs)
+    monkeypatch.setattr(Archive,'__init__',isolated)
+    app=Flask(__name__);app.secret_key='synthetic';offline=[False]
+    def factory():
+        if offline[0]:raise AssertionError('No FTPS for local archive inspection')
+        return f
+    storage=register_storage(app,factory,lambda n:None,lambda:not offline[0],lambda s:None,cache_path=tmp_path/'preview.sqlite3')
+    c=app.test_client();c.get('/storage');entry=c.get('/api/storage?folder=/cache').json['files'][0]
+    j=c.post('/storage/archive/start',data=dict(action='copy',file=entry['token'])).json['job']
+    job=wait(storage.archive,j);assert job['state']=='completed';offline[0]=True
+    local=c.get('/api/storage/archive').json['files'][0]['file'];token=local['token']
+    assert c.post('/storage/preview',data=dict(file=token)).status_code==200
+    d=c.post('/storage/details',data=dict(file=token,viewer='offline')).json
+    if d['state']=='loading':d=details_wait(c,d['ticket'])
+    assert d['state']=='done' and d['metadata']['plates'][0]['index']==3
+    model=c.post('/storage/model',data=dict(file=token,plate=3,viewer='offline3d')).json
+    if model['state']=='loading':model=details_wait(c,model['ticket'])
+    assert model['state']=='done' and model['model']['segments']==2
+    assert c.post('/storage/delete',data=dict(files=token,confirm='delete-selected')).status_code==409
+    assert c.post('/storage/start-review',data=dict(file=token,choice='{}')).status_code==409
+    assert not f.deleted
+
+
+def test_printer_bulk_delete_validates_all_and_preserves_archive(tmp_path,monkeypatch):
+    from flask import Flask
+    from bridge.printer_storage import register_storage
+    f=FTP();f.files['/cache/second.3mf']=b'second'
+    app=Flask(__name__);app.secret_key='synthetic';blocked=[None]
+    register_storage(app,lambda:f,lambda n:blocked[0] if n=='second.3mf' else None,lambda:True,lambda s:None,cache_path=tmp_path/'preview.db')
+    c=app.test_client();c.get('/storage');entries=c.get('/api/storage?folder=/cache').json['files']
+    payload=dict(files=[e['token'] for e in entries],confirm='delete-selected')
+    blocked[0]='Open job';assert c.post('/storage/delete',data=payload).status_code==409 and not f.deleted
+    blocked[0]=None;f.files['/cache/second.3mf']=b'changed'
+    assert c.post('/storage/delete',data=payload).status_code==409 and not f.deleted
+    f.files['/cache/second.3mf']=b'second'
+    assert c.post('/storage/delete',data=payload).status_code==200 and len(f.deleted)==2
+
+
+def test_batch_restore_same_original_versions_uses_unique_targets(setup):
+    a,f,*_=setup;first=copy(a,f)['result'];f.files['/cache/model.gcode.3mf']=b'changed source';second=copy(a,f)['result']
+    result=wait(a,a.start_batch('restore',[first,second]))
+    assert result['state']=='completed' and len(set(result['result']))==2
+    assert all(path in f.files for path in result['result'])
