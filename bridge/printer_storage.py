@@ -16,6 +16,7 @@ from .archive_preview import streamed_thumbnail
 
 FOLDERS=('/', '/cache', '/model')
 EXTENSIONS=('.3mf','.gcode')
+GCODE_THUMBNAIL_LIMIT=1024*1024
 
 
 READ_IDLE_MAX_AGE=90
@@ -110,9 +111,8 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
         video_folders=os.getenv('NAS_ARCHIVE_VIDEO_FOLDERS','').split(','))
     register_archive(app,storage.archive,decode,signer,lambda entry:url_for('cached_storage_preview',file=signer().dumps(entry),v=2) if matching_cached_image(entry) else None,sd_capacity_gb=sd_capacity_gb)
     def matching_cached_image(entry):
-        if entry['name'].lower().endswith('.gcode'):return None
         hit=cache.get(entry)
-        if hit:return hit
+        if hit or entry['name'].lower().endswith('.gcode'):return hit
         from .storage_metadata import METADATA_VERSION
         with cache.lock:row=cache.db.execute('SELECT data FROM storage_metadata WHERE key=? AND created>?',(cache.key(entry),time.time()-30*86400)).fetchone()
         if not row:return None
@@ -153,8 +153,26 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
         try:
             entry=decode(request.args.get('file'));image=matching_cached_image(entry)
             if not image:return jsonify(error='Vorschaubild noch nicht im App-Cache.'),404
-            return Response(image[0],mimetype=image[1],headers={'Cache-Control':'private, max-age=300','X-Content-Type-Options':'nosniff'})
+            policy='private, no-store' if entry['name'].lower().endswith('.gcode') else 'private, max-age=300'
+            return Response(image[0],mimetype=image[1],headers={'Cache-Control':policy,'X-Content-Type-Options':'nosniff'})
         except ValueError as exc:return jsonify(error=str(exc)),400
+    @app.post('/storage/gcode-thumbnail')
+    def save_gcode_thumbnail():
+        try:
+            entry=decode(request.form.get('file'))
+            if not entry['name'].lower().endswith('.gcode'):
+                raise ValueError('Diese Vorschau ist nur für G-Code-Dateien vorgesehen.')
+            upload=request.files.get('image')
+            data=upload.stream.read(GCODE_THUMBNAIL_LIMIT+1) if upload else b''
+            # The renderer exports a 480 × 360 PNG. Only serve that image format.
+            header=b'\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x01\xe0\x00\x00\x01\x68'
+            if len(data)>GCODE_THUMBNAIL_LIMIT or not data.startswith(header):
+                raise ValueError('Ungültiges G-Code-Vorschaubild.')
+            cache.put(entry,data,'image/png')
+            return '',204
+        except ValueError as exc:
+            return jsonify(error=str(exc)),400
+
     @app.post('/storage/preview-cache/clear')
     def clear_storage_preview_cache():
         if request.form.get('confirm')!='clear-previews':return jsonify(error='Bildcache-Leerung bestätigen.'),400

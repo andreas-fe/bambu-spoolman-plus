@@ -1,8 +1,14 @@
 # Projektstand
 
+## 2026-11-30 · G-Code-PNGs dauerhaft zwischenspeichern
+
+Die Druckwegansicht rendert das PNG einmal im Browser. Die App übernimmt das erzeugte PNG anschließend in den gemeinsamen serverseitigen Vorschaubild-Cache. Eine neue Seite oder die PWA lädt das Bild über die Dateiliste. Identität, Ablauf und Löschen folgen dem vorhandenen Vorschaucache. Die synthetische Browserprüfung öffnet eine neue PWA-Seite bei blockiertem Modell-Endpunkt und prüft, dass das gespeicherte Bild vollständig dekodiert. 359 lokale Python-Tests bestanden.
+
 ## 2026-11-30 · microSD-Nennkapazität
 
 Die Speicheransicht berechnet aus der konfigurierten Nennkapazität und der Summe der gefundenen Druckdateien einen rechnerisch maximal freien Platz. 32 GB sind voreingestellt, die Kartengröße lässt sich unter **Einstellungen → Druckerspeicher** ändern. Einheit GB ist dezimal. Weitere Dateien und Dateisystem-Overhead können den tatsächlichen Wert verringern. Die Einstellung gilt gemeinsam für Desktop und PWA.
+
+359 lokale Tests, synthetische Browserprüfung und 357 NAS-Tests bestanden. Zwei Node-Prüfungen auf dem NAS übersprungen und lokal bestanden. Produktiv als `sdcard-capacity-20261130` aus `5f904e3` bereitgestellt. Einstellungsseite und 32-GB-Wert am laufenden Dienst geprüft. Drucker für abschließenden FTPS-Abgleich offline. [PR #9](https://github.com/andreas-fe/bambu-spoolman-plus/pull/9) zusammengeführt. Projektordner auf Betreiberwunsch nach `aktuelle_Version` umbenannt.
 
 ## 2026-11-30 · Speicherübersicht
 
@@ -190,7 +196,7 @@ Rückbau am 28. November 2026 produktiv abgeschlossen. Hauptcontainer `bambu-spo
 
 ## Aufnahme am 2026-11-18
 
-- Git-Wurzel ist `alte_Version/`, nicht der übergeordnete Workspace. HEAD: `8f03347` (`feat: integrate native inventory and deploy Bambu-Spoolman Plus`).
+- Git-Wurzel ist `aktuelle_Version/`, nicht der übergeordnete Workspace. HEAD: `8f03347` (`feat: integrate native inventory and deploy Bambu-Spoolman Plus`).
 - Vor Wiki-Beginn: 24 geänderte getrackte Dateien und 78 ungetrackte Dateien, darunter `bridge/pwa.py`, PWA-Assets und zahlreiche Module/Tests. Der Snapshot bezieht sich auf den Arbeitsbaum, nicht nur HEAD. Nichts davon wurde durch diese Aufgabe übernommen oder committed.
 - Jüngster [Anwendungs-Changelog](../CHANGELOG.md): „Korrekte Plattenbilder und dunkle Formdetails“, 2026-11-18. Dort sind 270 Tests und NAS-/Browserprüfungen berichtet; Deployment und Hardware wurden in dieser Runde nicht verifiziert.
 - Sichtbare Prozessansicht zeigte keinen Anwendungs-/Entwicklungsprozess. Andere Chats, Hostprozesse oder externe Änderungen sind damit nicht ausgeschlossen. Kein belastbarer Nachweis einer global abgeschlossenen PWA-Arbeit; Dokumentationssnapshot ohne Funktionseingriff.
