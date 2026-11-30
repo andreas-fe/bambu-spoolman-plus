@@ -59,14 +59,19 @@ class Storage:
         finally:
             try:ftp.quit()
             except Exception:ftp.close()
-    def listing(self,ftp,folder):
+    def listing(self,ftp,folder,strict=False):
         if folder not in FOLDERS:raise ValueError('Unbekannter Speicherbereich.')
         lines=[]
         def line(value):
             if len(lines)>=5000:raise ValueError('Zu viele Dateien. Liste auf dem Drucker eingrenzen.')
             lines.append(value)
         ftp.retrlines('LIST '+folder,line)
-        return parse_listing(lines,folder)
+        rows=parse_listing(lines,folder)
+        if strict:
+            listed=sum(line.startswith('-') and line.lower().endswith(EXTENSIONS) for line in lines)
+            if listed!=len(rows):
+                raise ValueError('Unvollständige Dateiliste für die Cache-Bereinigung.')
+        return rows
     def checked(self,ftp,entry):
         folder=str(PurePosixPath(entry['path']).parent)
         safe_file(folder,entry['name'])
@@ -235,11 +240,39 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
         except ValueError as exc:return jsonify(error=str(exc),deleted=deleted),409
         except Exception:return jsonify(error='Löschvorgang nicht vollständig bestätigt. Liste neu laden; nicht ungeprüft wiederholen.',deleted=deleted),503
         finally:storage.lock.release()
+    def prune_previews():
+        scopes=cache.tracked_scopes()
+        if not scopes:return True
+        if not storage.lock.acquire(False):return False
+        try:
+            complete=True
+            if '/nas-archive' in scopes:
+                if storage.archive.status()['available']:
+                    cache.prune_missing('/nas-archive',[storage.archive.local_entry(row['id']) for row in storage.archive.entries()])
+                else:
+                    complete=False
+            folders=[folder for folder in FOLDERS if folder in scopes]
+            if folders:
+                if not read_state or read_state()!='idle':return False
+                with storage.connection() as ftp:
+                    for folder in folders:
+                        try:
+                            rows=storage.listing(ftp,folder,strict=True)
+                        except (OSError,ftplib.Error,ValueError):
+                            complete=False
+                            continue
+                        if read_state()!='idle':return False
+                        cache.prune_missing(folder,rows)
+            return complete
+        finally:
+            storage.lock.release()
+
+    storage.prune_previews=prune_previews
     return storage
 
 PAGE=r'''
 <div class="page-heading"><div><div class="eyebrow">Dein Drucker</div><h1>Druckerspeicher</h1><p>Druckdateien finden, Vorschau ansehen und gezielt aufräumen.</p></div><button id="refresh-files" onclick="refreshStorage()">Dateien aktualisieren</button></div>
-<section class="panel"><div class="storage-tools"><label>Speicherbereich<select id="file-folder" onchange="loadFiles()"><option value="/">Hauptverzeichnis</option><option value="/cache">Druckcache</option><option value="/model">Modelle</option></select></label><label>Datei suchen<input id="file-search" type="search" placeholder="Dateiname …" oninput="renderFiles()"></label><label>Sortieren<select id="file-sort" onchange="renderFiles()"><option value="name">Name A–Z</option><option value="size">Größte zuerst</option><option value="modified">Datum (Angabe des Druckers)</option></select></label></div><p class="muted small">Nur Druckdateien (.3mf / .gcode). Datum entspricht der Druckerangabe, ggf. ohne Jahr. Vorschauen werden einzeln im Leerlauf geladen; Interaktive 3D-Druckwege können in Vorschau und Details bewusst nachgeladen werden.</p><label style="flex-direction:row;align-items:center"><input id="auto-previews" type="checkbox" onchange="queueVisiblePreviews()">Fehlende Bilder im sichtbaren Bereich automatisch laden (nur im Leerlauf)</label><button class="quiet" onclick="clearImageCache()">App-Vorschaudaten leeren …</button><p class="muted small">Bereits geladene Bilder werden bis zu 30 Tage gespeichert (max. 200 Bilder / 64 MiB). 3D-Cache zusätzlich max. 50 Modelle / 128 MiB, 30 Tage. Druckcache und App-Cache sind getrennt.</p><p id="file-status" role="status" aria-live="polite"></p><p id="file-count" class="muted small"></p><div class="scroll"><table><thead><tr><th>Auswahl</th><th>Datei</th><th>Größe</th><th>Datum</th><th>Vorschau / Status</th></tr></thead><tbody id="file-rows"></tbody></table></div><button type="button" class="danger" id="delete-files" onclick="reviewDelete()" disabled>Auswahl löschen …</button></section>
+<section class="panel"><div class="storage-tools"><label>Speicherbereich<select id="file-folder" onchange="loadFiles()"><option value="/">Hauptverzeichnis</option><option value="/cache">Druckcache</option><option value="/model">Modelle</option></select></label><label>Datei suchen<input id="file-search" type="search" placeholder="Dateiname …" oninput="renderFiles()"></label><label>Sortieren<select id="file-sort" onchange="renderFiles()"><option value="name">Name A–Z</option><option value="size">Größte zuerst</option><option value="modified">Datum (Angabe des Druckers)</option></select></label></div><p class="muted small">Nur Druckdateien (.3mf / .gcode). Datum entspricht der Druckerangabe, ggf. ohne Jahr. Vorschauen werden einzeln im Leerlauf geladen; Interaktive 3D-Druckwege können in Vorschau und Details bewusst nachgeladen werden.</p><label style="flex-direction:row;align-items:center"><input id="auto-previews" type="checkbox" onchange="queueVisiblePreviews()">Fehlende Bilder im sichtbaren Bereich automatisch laden (nur im Leerlauf)</label><button class="quiet" onclick="clearImageCache()">App-Vorschaudaten leeren …</button><p class="muted small">Vorschaubilder bleiben für vorhandene Dateien gespeichert. 3D-Cache zusätzlich max. 50 Modelle / 128 MiB, 30 Tage. Druckcache und App-Cache sind getrennt.</p><p id="file-status" role="status" aria-live="polite"></p><p id="file-count" class="muted small"></p><div class="scroll"><table><thead><tr><th>Auswahl</th><th>Datei</th><th>Größe</th><th>Datum</th><th>Vorschau / Status</th></tr></thead><tbody id="file-rows"></tbody></table></div><button type="button" class="danger" id="delete-files" onclick="reviewDelete()" disabled>Auswahl löschen …</button></section>
 <section id="delete-review" class="panel" hidden><h2>Diese Dateien endgültig löschen?</h2><ul id="delete-names"></ul><p>Gelöscht werden die Dateien auf dem Drucker. Buchungsjournal und Filamentbestände bleiben erhalten.</p><label style="flex-direction:row;align-items:center"><input id="delete-ack" type="checkbox">Ich möchte genau diese Dateien endgültig löschen.</label><div class="actions"><button class="danger" id="delete-confirm" onclick="deleteFiles()">Endgültig löschen</button><button class="secondary" onclick="document.getElementById('delete-review').hidden=true">Abbrechen</button></div></section>
 <dialog id="preview-dialog"><h2 id="preview-name"></h2><img id="preview-image" alt="Im Druckarchiv gespeicherte Modellvorschau" style="display:block;max-width:100%;max-height:65vh;margin:auto"><div class="actions"><button type="button" class="secondary" id="preview-3d-open" onclick="loadPreviewModel()">3D-Ansicht laden</button></div><p id="preview-3d-status" role="status"></p><label id="preview-plate-label" hidden>Modellplatte<select id="preview-plate" onchange="loadPreviewModel(true)"></select></label><div id="preview-3d-stage" class="viewer-stage" hidden><canvas id="preview-3d-canvas" class="model-canvas" tabindex="0" aria-label="Interaktive 3D-Modellvorschau"></canvas><div id="preview-3d-tools"></div></div><div class="dialog-footer"><button type="button" class="quiet" onclick="closePreview()">Schließen</button></div></dialog>
 <style>.dialog-footer{position:sticky;bottom:0;background:var(--surface);display:flex;justify-content:flex-end;gap:12px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}.file-preview{width:96px;height:72px;object-fit:contain;background:#111c29;border:1px solid var(--line);border-radius:8px}.file-preview-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.storage-tools{display:grid;grid-template-columns:1fr 2fr 1fr;gap:16px}#preview-name{overflow-wrap:anywhere}#preview-dialog{max-height:90vh;overflow:auto;padding:24px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:16px;width:min(700px,95vw)}#preview-dialog::backdrop{background:#000a}#file-rows td:nth-child(2){overflow-wrap:anywhere;max-width:400px}@media(max-width:700px){.storage-tools{grid-template-columns:1fr}}</style>

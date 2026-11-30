@@ -132,3 +132,5 @@ Restore-Nachbesserung in Prüfung: neue Kontroll-/Datenverbindung für vollstän
 - Lokalen Projektordner auf Betreiberwunsch in `aktuelle_Version` umbenannt und die Einstiegspfade im Wiki aktualisiert.
 
 - G-Code-PNGs bleiben im gemeinsamen Vorschaucache über das Neuladen hinaus verfügbar. Desktop und PWA verwenden dieselben Cache-Einträge.
+
+- Vorschaubild-Cache ohne Zeit- oder LRU-Verdrängung. Zyklische Bereinigung nur nach bestätigtem Dateibestand pro Quelle.
