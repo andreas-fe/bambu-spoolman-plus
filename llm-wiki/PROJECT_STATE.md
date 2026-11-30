@@ -1,8 +1,14 @@
 # Projektstand
 
+## 2026-11-30 · Automatische Vorschau ohne Seitensperre
+
+Die automatische Vorschau lädt seriell im Hintergrund und aktualisiert die betroffene Zeile. Suche und Auswahl bleiben bedienbar. Manuelle Dateiaktionen erhalten Vorrang. Ein laufender automatischer FTPS-Lesezugriff bzw. G-Code-Modellauftrag wird abgebrochen, bevor die Oberfläche mit der Dateiaktion fortfährt. Der bestehende Zugriffsschutz gilt weiter. 360 lokale Python-Tests bestanden. Der Browsertest hält eine Vorschauanfrage absichtlich offen und prüft Suche, Auswahl und anschließendes Aktualisieren.
+
 ## 2026-11-30 · Vorschaubilder ohne Ablaufdatum
 
 3MF- und G-Code-PNGs bleiben im serverseitigen Bildcache. Der Dienst räumt bekannte verwaiste Einträge normalerweise täglich auf. Er gleicht jede Quelle getrennt ab und lässt nicht bestätigte Verzeichnisse unangetastet. Historische Cachezeilen ohne zuordenbaren Pfad werden beim nächsten Treffer registriert. Ohne bestätigte Zuordnung bleiben sie erhalten. 360 lokale Python-Tests bestanden.
+
+Produktiv als `preview-retention-20261130` aus `74ffe6f` bereitgestellt. 358 NAS-Tests bestanden, zwei Node-Tests lokal bestanden. Desktop und PWA mit synthetischer Browserprüfung bestätigt. Der aktive Drucker-Dateizugriff vor dem Wechsel wurde abgewartet. Health und Dateirouten nach Umschaltung erfolgreich geprüft. [PR #11](https://github.com/andreas-fe/bambu-spoolman-plus/pull/11) zusammengeführt.
 
 ## 2026-11-30 · G-Code-PNGs dauerhaft zwischenspeichern
 
