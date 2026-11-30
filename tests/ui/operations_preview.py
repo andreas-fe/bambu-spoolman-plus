@@ -23,6 +23,7 @@ with zipfile.ZipFile(content,'w') as z:
         for name in source.namelist():z.writestr(name,source.read(name))
 ftp.files['/cache/model.gcode.3mf']=content.getvalue()
 ftp.files['/cache/second.gcode.3mf']=content.getvalue()
+ftp.files['/cache/toolpath.gcode']=b'M83\nG1 X20 E1\nG1 Y20 E1\n'
 ftp.voidcmd=lambda command:None
 ftp.voidresp=lambda:None
 ftp.transfercmd=lambda command:FTPStream(ftp.files[command[5:]])

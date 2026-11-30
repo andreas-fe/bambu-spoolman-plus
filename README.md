@@ -6,11 +6,11 @@ Lokale Docker-Anwendung für Bambu Lab A1/A1 mini und AMS Lite: Filamentbestand 
 
 ![Aktuelle Druckübersicht mit A1-Darstellung – künstliche Beispieldaten](docs/assets/current/printer.png)
 
-**Stand: 29. November 2026.** Die Screenshots stammen vom 17. bzw. 29. November und wurden mit künstlichen Beispieldaten erstellt; ihr jeweiliger Umfang steht in den Screenshot-Hinweisen. Sie enthalten keine echten Bestände oder Zugangsdaten. Die Funktionen und ihre Grenzen beschreibt die [ausführliche Bedienungsanleitung](docs/user-guide.md).
+**Stand: 30. November 2026.** Die Screenshots stammen vom 17. bzw. 29. November und wurden mit künstlichen Beispieldaten erstellt; ihr jeweiliger Umfang steht in den Screenshot-Hinweisen. Sie enthalten keine echten Bestände oder Zugangsdaten. Die Funktionen und ihre Grenzen beschreibt die [ausführliche Bedienungsanleitung](docs/user-guide.md).
 
 ## Aktueller Stand
 
-Der aktuelle lokale Funktionsstand wurde auf dem Referenz-NAS bereitgestellt: Desktop und mobile PWA, visuelle Spulensuche, gemerkte Flusskalibrierung, lokale 3MF-Vorprüfung, MQTT-/FTPS-Optimierungen und NAS-Archiv mit Mehrfachaktionen, Quellenreitern und lokaler NAS-Vorschau/3D. **345 isolierte Python-Tests** und synthetische Browserprüfungen auf Desktop-/Smartphone-Breite bestanden. Der Hauptcontainer wurde gesund und der Drucker lesend als verbunden/IDLE geprüft. Der jüngste echte Spulenwechsel mit Profil-Erinnerung ist noch kein Hardwaretestnachweis.
+Der aktuelle lokale Funktionsstand wurde auf dem Referenz-NAS bereitgestellt: Desktop und mobile PWA, visuelle Spulensuche, gemerkte Flusskalibrierung, lokale 3MF-Vorprüfung, MQTT-/FTPS-Optimierungen und NAS-Archiv mit Mehrfachaktionen, Quellenreitern und lokaler NAS-Vorschau/3D. **354 isolierte Python-Tests** und synthetische Browserprüfungen auf Desktop-/Smartphone-Breite bestanden. Der Hauptcontainer wurde gesund und der Drucker lesend als verbunden/IDLE geprüft. Der jüngste echte Spulenwechsel mit Profil-Erinnerung ist noch kein Hardwaretestnachweis.
 
 [Ausführlicher Funktions-, Test- und Betriebsstand](docs/current-state.md) · [Bedienung des Spulenwechsels](docs/user-guide.md#spulen-im-ams-lite) · [LLM-Wiki](llm-wiki/INDEX.md).
 
@@ -105,7 +105,7 @@ Nach FINISH werden die Grammwerte der ausgewählten Platte gebucht. Bei Abbruch 
 
 ## Validierung und bekannte Grenzen
 
-Stand 29. November 2026: **345 Tests lokal bestanden**. Im isolierten Python-3.11-NAS-Testimage bestanden 343 Tests; zwei Node-Prüfungen waren dort mangels Node übersprungen und lokal erfolgreich. Historischer Stand vom 17. November: 270 Tests lokal und im NAS-Container berichtet. Die Tests verwenden temporäre Daten und simulierte Geräte. Browserprüfungen decken Rollenwahl, Vorschau, Einzelschachtaktionen, aktive Schachtsperre und mobile Darstellung ab.
+Stand 29. November 2026: **354 Tests lokal bestanden**. Im isolierten Python-3.11-NAS-Testimage bestanden 352 Tests; zwei Node-Prüfungen waren dort mangels Node übersprungen und lokal erfolgreich. Historischer Stand vom 17. November: 270 Tests lokal und im NAS-Container berichtet. Die Tests verwenden temporäre Daten und simulierte Geräte. Browserprüfungen decken Rollenwahl, Vorschau, Einzelschachtaktionen, aktive Schachtsperre und mobile Darstellung ab.
 
 Am Referenzsystem wurden Licht, manuelles Schalten und ein tatsächlicher AMS-Farbwechsel im Leerlauf geprüft; ursprüngliche Farbe und Bestandsbindung wurden danach wiederhergestellt. Ein echter Farbwechsel während eines laufenden Drucks nach Modusumstellung sowie ein vollständiger automatischer Abschaltzyklus der neuen Funktion sind noch nicht hardwarebestätigt. Das ist kein Freigabenachweis für andere Modelle oder Firmwarestände.
 

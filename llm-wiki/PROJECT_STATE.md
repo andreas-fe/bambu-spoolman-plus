@@ -1,5 +1,20 @@
 # Projektstand
 
+## 2026-11-30 · Archividentität, Löschort und G-Code-Vorschau produktiv
+
+`bambu-spoolman-plus:storage-fix-20261130` läuft gesund, vollständiger Bridge-Quellstand `7c22587` per SHA-256 bestätigt; veröffentlicht über PR #5. Ursprünglicher lokaler Branch/HEAD und vorhandene uncommittete Arbeit erhalten.
+
+- Identische Archivbytes werden nach voller Größen-/SHA-Prüfung wiederverwendet. Vorhandene Duplikate in der Ansicht zusammengefasst; explizite Bereinigung prüft alle Bytes und behält eine Kopie. Keine alten Nutzerdateien automatisch entfernt. Move bestätigt weiterhin die tatsächlich ausgewählten signierten Quellpfade trotz gemeinsamer Archiv-ID.
+- Drucker-/NAS-Tags in allen Ansichten, bekannte übereinstimmende Einträge in Beide zusammengeführt. Direkter modaler Löschdialog mit Ortswahl, Anzahl, Namen und endgültiger Bestätigung; NAS-Löschjobs ohne Druckerverbindung, Crashreste sicher erkennbar. Fehler werden angezeigt und Schaltflächen wieder freigegeben. Der konkrete frühere Gerätebrowser-„Kringel“ ist nicht isoliert als Ursache bewiesen; neuer Ablauf synthetisch erfolgreich reproduziert.
+- Reiner G-Code: erzeugtes PNG und vorhandene interaktive Druckwegansicht, auch mobil; keine originale Slicerbild-/Material-/Profilbehauptung und keine Druckfreigabe. Druckcache beim Öffnen ausgeblendet, explizit zuschaltbar; Vorschau-/Cache-Einstellungen eingeklappt.
+- 354 isolierte Python-Tests lokal; NAS Python 3.11: 352 bestanden und zwei mangels Node übersprungen/lokal bestanden. Desktop-/PWA-Browsertest prüft wiederholte Kopie, gemeinsame Tags, Dedup-Move, beide Löschziele samt Fehlerbehandlung, Cachefilter und G-Code-PNG/3D auf Smartphonebreite. NAS-Kandidat ohne Produktivdatenmount; separate Inventar-/Archiv-Testrestores erfolgreich.
+- Vor Wechsel frisch verbundener IDLE, explizite Heizsollwerte/Phase und begrenzter passiver MQTT-Nachweis mit AMS/RFID 0; Zusatzlistener beendet. Keine offenen Aufträge, Archivjobs oder Datei-/Kameraverbindung. Finale gestoppte SQLite-Backup-API-Sicherungen, alle Archivbytes, Konfiguration/Quellen/Compose/Altimage geschützt gesichert; Prüfsummen und zweite lokale Kopie bestätigt. Erste große Sicherungsübertragung unterbrochen, separat vollständig nachverifiziert, bevor umgeschaltet wurde.
+- Alle bisherigen Mounts, drei Netze, Ports, Inventarmodus/Echtbetrieb und Umgebung erhalten; nur Image gewechselt. Sämtliche nativen Bestands-/AMS-/Profil-/Journal-/Kosten-/Einstellungstabellen unverändert. Sämtliche Archivdatensätze, Quellzuordnungen und Dateihashes erhalten. Bestehende Fehlversuchssperre der aktivierten 30-Minuten-Abschaltung nicht zurückgesetzt; sie lag bereits vor diesem Update vor.
+- Produktiv Health, Desktop/PWA/Inventar/Geräte/Speicher, neue Dialog-/Tag-/Cache-/G-Code-Integration, lesender Speicherortvergleich und lokale NAS-3MF-Metadaten/Platten geprüft. Tunnel/MCP weiter beendet, Variablen inaktiv. Kein produktiver Lösch-/Upload-/Druck-/AMS-/Licht-/Tapo-Test.
+- Rückweg zu `nas-browser-20261129` samt Quellen/Compose/Umgebung vorhanden, nicht benötigt. Aktuelle Inventar- und Archivdaten niemals durch Altbackup überschreiben. Reale neue FTPS-Rückübertragung, bewusste Löschung einer entbehrlichen Datei und reale Smartphone-Tastatur/Screenreader bleiben getrennte Prüfungen.
+
+[Bedienung und Grenzen](../docs/nas-archive.md) · [Betrieb](operations.md#archivkorrekturen-und-g-code-produktiv)
+
 ## 2026-11-29 · Mehrfachauswahl und gemeinsame Archivansicht produktiv
 
 `bambu-spoolman-plus:nas-browser-20261129` läuft gesund; vollständiger Bridge-Quellstand `85db74e` per SHA-256 bestätigt. PR #3 bereits zusammengeführt, Erweiterung über PR #4. Ursprünglicher lokaler Arbeitsbaum/HEAD und vorhandene Änderungen erhalten.

@@ -97,7 +97,7 @@ def register_actions(app,storage,decode,cache,refresh_idle,blocked,handlers,hist
                 storage.checked(ftp,entry);check(job)
                 deadline=time.monotonic()+240;next_idle=time.monotonic()+15
                 from .metadata_draft import DraftCollector
-                if plate is None:draft=DraftCollector(lambda result:job.update(draft_metadata=result))
+                if plate is None and not entry['name'].lower().endswith('.gcode'):draft=DraftCollector(lambda result:job.update(draft_metadata=result))
                 ftp.voidcmd('TYPE I');check(job)
                 with ftp.transfercmd('RETR '+entry['path']) as stream:
                     job['_stream']=stream;check(job)
@@ -122,12 +122,23 @@ def register_actions(app,storage,decode,cache,refresh_idle,blocked,handlers,hist
                 if data.tell()!=entry['size']:raise ValueError('Druckarchiv unvollständig übertragen.')
                 storage.checked(ftp,entry);check(job);ftp.close();ftp=None;job.pop('_ftp',None);storage.lock.release();acquired=False
             else:job['received']=entry['size']
-            job['phase']='metadata';data.seek(0);metadata=inspect_archive(data);check(job)
+            job['phase']='metadata';data.seek(0);raw_gcode=entry['name'].lower().endswith('.gcode')
+            if raw_gcode:
+                from .gcode_preview import metadata as raw_metadata, model as raw_model, thumbnail
+                metadata=raw_metadata();job['phase']='building';result=raw_model(data,metadata,lambda:check(job));check(job)
+                image=thumbnail(result,lambda:check(job));cache.put(entry,image,'image/png')
+                import base64
+                metadata['plates'][0]['preview']='data:image/png;base64,'+base64.b64encode(image).decode()
+                save_model(cache,entry,1,result)
+            else:metadata=inspect_archive(data)
+            check(job)
             if not job['archive_reused']:
                 try:archives.put(key,data,lambda:check(job),generation)
                 except OSError:pass  # Optional speedup; unavailable temp space must not fail inspection.
             if plate is not None:
-                job['phase']='building';data.seek(0);result=build_model(data,plate,metadata,lambda:check(job))
+                job['phase']='building';data.seek(0)
+                if not raw_gcode:result=build_model(data,plate,metadata,lambda:check(job))
+                elif plate!=1:raise ValueError('Reiner G-Code besitzt genau eine Druckwegansicht.')
             check(job)
             with lock:
                 check(job)
@@ -194,7 +205,7 @@ def register_actions(app,storage,decode,cache,refresh_idle,blocked,handlers,hist
             viewer=request.form.get('viewer','')
             if len(viewer)>128:raise ValueError('Ungültige Dialogkennung.')
             if viewer and viewer in cancelled_views:return jsonify(state='cancelled')
-            if not entry['name'].lower().endswith('.3mf'):raise ValueError('Detaillierter Druckstart benötigt eine geslicte 3MF-Datei.')
+            if not entry['name'].lower().endswith(('.3mf','.gcode')):raise ValueError('Keine unterstützte Druckdatei.')
             plate=None
             if request.path=='/storage/model':
                 try:plate=int(request.form.get('plate',''))
@@ -263,6 +274,7 @@ def register_actions(app,storage,decode,cache,refresh_idle,blocked,handlers,hist
         try:
             if not handlers:raise ValueError('Druckstart nicht eingerichtet.')
             entry=decode(request.form.get('file'));metadata=cached(entry)
+            if entry['name'].lower().endswith('.gcode'):raise ValueError('Reine G-Code-Vorschau ist keine Druckfreigabe; geslicte 3MF verwenden.')
             if entry['path'].startswith('/nas-archive/'):raise ValueError('Archivdatei zuerst auf den Drucker übertragen und dort neu prüfen.')
             if metadata is None:raise ValueError('Zuerst Dateidetails vollständig laden.')
             choice=json.loads(request.form.get('choice','null'))

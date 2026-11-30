@@ -45,3 +45,7 @@ Ausdrückliche Betreiberfreigabe im aktuellen Auftrag: Falls ein ausgeschalteter
 ## D14 · Gemeinsame Dateioberfläche mit expliziter Quellen- und Evidenzkennzeichnung
 
 2026-11-29, Nutzerauftrag: Mehrfachauswahl für Archivaktionen, identische NAS-Details/Bild/3D und Reiter Drucker/NAS-Archiv/Beide. Quellenfarben nur zusätzlich zu Text; Metadatenübereinstimmung darf keine frisch gehashte Identität behaupten. Löschen bleibt nach Mengen-/Namensbestätigung auf Druckeroriginale begrenzt, Move zweiphasig. Fehler stoppt restlichen Stapel, bestätigte Teilergebnisse bleiben erhalten. Bestehende Leser und APIs wiederverwenden; kein direkter Druckstart vom NAS.
+
+## D15 · Inhaltsidentität, Löschort und erzeugte G-Code-Vorschau
+
+2026-11-30, Betreiberwunsch: nur eine Archivkopie identischer Bytes, Tags für beide Orte in allen Ansichten und Löschen nach ausdrücklicher Ortswahl. Inhaltsidentität nach voller SHA-/Größenprüfung; unterschiedliche Versionen behalten. Vorhandene Duplikate erst nach gesonderter Bereinigungsbestätigung entfernen. NAS-Löschjobs unabhängig vom Drucker, aber unter gemeinsamer Dateisperre; Crashreste erkennbar. Reine G-Code-Darstellung ausschließlich lesend, PNG als erzeugt kennzeichnen, keine Material-/Profil- oder Druckfreigabe. Cache-Dateien standardmäßig ausblendbar, Einstellungen eingeklappt (vorläufige Interpretation des Cache-Wunschs bis zur Rückmeldung).

@@ -356,3 +356,9 @@ Rückbau am 28. November 2026 auf NAS produktiv abgeschlossen: `bambu-spoolman-p
 - 345 isolierte Tests und synthetische Desktop-/Mobile-Browserprüfung bestanden; Deploymentnachweis im Projektstand.
 
 Produktivnachweis der Erweiterung: `nas-browser-20261129`, Code `85db74e`, gesund; vollständiger SHA-Abgleich, alle nativen Tabellen/Bestände/Einstellungen und vorhandene Archivbytes erhalten. NAS 343 bestanden/2 Node-Tests lokal bestätigt. Getrennte finale Backups/Testrestore und Rollback geprüft; keine produktiven Hardware-Schreibtests. Betriebs-/Deployment-/Bedienungsdokumentation aktualisiert.
+
+## 2026-11-30 · Archividentität, Speicherort-Löschen und G-Code-Vorschau
+
+Identische Archivbytes wiederverwenden, alte Duplikate explizit bereinigen, Tags in allen Ansichten und gemeinsamer Löschdialog mit Ortswahl/Fehlerbehandlung. Druckcache standardmäßig ausgeblendet und zuschaltbar, Einstellungen eingeklappt. Reiner G-Code mit erzeugtem Vorschaubild und interaktiven Druckwegen, keine Druckfreigabe. Prüfung/Deployment getrennt im Projektstand dokumentiert.
+
+Produktiv bestätigt als `storage-fix-20261130` aus Code `7c22587`: gesund, alle Quelldateien per SHA, Daten/Einstellungen/Archivbytes unverändert. 354 Tests lokal, NAS 352 bestanden/2 Node-Tests lokal erfolgreich. Vollständige doppelte Sicherung und Testrestore/Altimage-Rückweg erhalten; nur lesende Produktivprüfung.
