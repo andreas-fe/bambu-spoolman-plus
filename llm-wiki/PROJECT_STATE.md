@@ -1,5 +1,11 @@
 # Projektstand
 
+## 2026-11-30 · Archivkorrekturen und reine G-Code-Vorschau in Prüfung
+
+Fehlerbericht des Betreibers: mehrfach identisch archivierte Dateien, unbrauchbare Löschbedienung, fehlende doppelte Quellen-Tags. Im bisherigen Code jede Kopie mit neuer ID und Löschung nur für Druckeroriginale; der gemeldete „Kringel“ ist als konkreter Gerätebrowser-Effekt nicht isoliert bewiesen. Neuer modaler Löschdialog mit Speicherortwahl, Namens-/Mengenbestätigung, Fehlerzustand und wieder bedienbaren Schaltflächen ersetzt den verstreuten Ablauf. Identische Bytes werden wiederverwendet; bestehende Duplikate nur nach bestätigter vollständiger Hashprüfung bereinigt. Tags in allen Ansichten, zusammengehörige Einträge in Beide zusammengeführt. Signierte exakte Move-Quellen trotz wiederverwendeter ID erhalten.
+
+Zusätzlich reine G-Code-Dateien mit erzeugtem PNG und vorhandener interaktiver Druckwegansicht; keine Original-Slicerbild-/Material-/Profilbehauptung und kein Druckstart. Druckcache standardmäßig ausgeblendet, bewusst zuschaltbar; Cache-Einstellungen eingeklappt. Bestehender Arbeitsbaum/HEAD erhalten. Noch nicht produktiv: vollständige Tests/Browser-/NAS-Kandidat und kontrollierte Umschaltung laufen. [Bedienung](../docs/nas-archive.md).
+
 ## 2026-11-29 · Mehrfachauswahl und gemeinsame Archivansicht produktiv
 
 `bambu-spoolman-plus:nas-browser-20261129` läuft gesund; vollständiger Bridge-Quellstand `85db74e` per SHA-256 bestätigt. PR #3 bereits zusammengeführt, Erweiterung über PR #4. Ursprünglicher lokaler Arbeitsbaum/HEAD und vorhandene Änderungen erhalten.
