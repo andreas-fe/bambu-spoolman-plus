@@ -58,21 +58,30 @@ def test_invalid_confirm_token_and_folder_never_delete():
     assert not ftp.deleted
 
 
-def test_preview_cache_persists_isolates_and_evicts(tmp_path,monkeypatch):
+def test_preview_cache_keeps_old_images_until_verified_source_is_missing(tmp_path,monkeypatch):
     from bridge.preview_cache import PreviewCache
     import bridge.preview_cache as module
-    clock=[1000];monkeypatch.setattr(module.time,'time',lambda:clock[0])
-    path=tmp_path/'cache.db';c=PreviewCache(path,'printer',max_bytes=5,max_entries=2,ttl=100)
-    e=lambda name:dict(path='/'+name,name=name,size=10,modified='Nov 16 10:00')
-    c.put(e('a.3mf'),b'aa','image/png');clock[0]+=1;c.put(e('b.3mf'),b'bb','image/png')
-    clock[0]+=1;assert c.get(e('a.3mf'))[0]==b'aa'
-    clock[0]+=1;c.put(e('c.3mf'),b'cc','image/png')
-    assert not c.contains(e('b.3mf')) and c.contains(e('a.3mf'))
-    assert PreviewCache(path,'printer').get(e('a.3mf'))[0]==b'aa'
-    assert not PreviewCache(path,'other-printer').contains(e('a.3mf'))
-    assert not c.contains(dict(e('a.3mf'),size=11))
-    clock[0]+=101;assert not c.get(e('a.3mf'))
-    c.clear();assert c.db.execute('SELECT COUNT(*) FROM previews').fetchone()[0]==0
+    clock=[1000]
+    monkeypatch.setattr(module.time,'time',lambda:clock[0])
+    path=tmp_path/'cache.db'
+    cache=PreviewCache(path,'printer')
+    root=dict(path='/a.3mf',name='a.3mf',size=10,modified='Nov 16 10:00')
+    gcode=dict(path='/cache/b.gcode',name='b.gcode',size=12,modified='Nov 16 10:00')
+    cache.put(root,b'aa','image/png')
+    cache.put(gcode,b'bb','image/png')
+    clock[0]+=365*86400
+    reopened=PreviewCache(path,'printer')
+    assert reopened.get(root)[0]==b'aa'
+    assert reopened.get(gcode)[0]==b'bb'
+    assert not PreviewCache(path,'other-printer').contains(root)
+    assert not reopened.contains(dict(root,size=11))
+    reopened.prune_missing('/',[])
+    assert not reopened.contains(root)
+    assert reopened.contains(gcode)
+    reopened.prune_missing('/cache',[gcode])
+    assert reopened.contains(gcode)
+    reopened.clear()
+    assert reopened.tracked_scopes()==set()
 
 
 def test_preview_cache_avoids_transfer_and_works_without_idle():
@@ -373,3 +382,34 @@ def test_default_plate_order_matches_streamed_first_executable_plate():
     blob=data.getvalue();metadata=inspect_archive(io.BytesIO(blob))
     assert [p['index'] for p in metadata['plates']]==[3,1]
     assert streamed_thumbnail(io.BytesIO(blob).read)[0].endswith(b'three')
+
+
+def test_scheduled_pruning_requires_idle_and_a_successful_listing(tmp_path):
+    import ftplib
+    from flask import Flask
+    from bridge.printer_storage import register_storage
+    from bridge.preview_cache import PreviewCache
+
+    state=['offline']
+    class FTPS:
+        def retrlines(self, command, callback):
+            if command=='LIST /cache':
+                raise ftplib.error_perm('550 folder unavailable')
+        def quit(self):
+            pass
+
+    app=Flask(__name__)
+    app.secret_key='test'
+    db=tmp_path/'preview.sqlite3'
+    storage=register_storage(app,FTPS,lambda _:False,lambda:False,lambda _:None,cache_path=db,read_state=lambda:state[0])
+    cache=PreviewCache(db)
+    root=dict(path='/a.3mf',name='a.3mf',size=1,modified='Nov 16 10:00')
+    cached=dict(path='/cache/b.gcode',name='b.gcode',size=2,modified='Nov 16 10:00')
+    for entry in (root,cached):
+        cache.put(entry,b'preview','image/png')
+    assert not storage.prune_previews()
+    assert cache.contains(root) and cache.contains(cached)
+    state[0]='idle'
+    assert not storage.prune_previews()
+    assert not cache.contains(root)
+    assert cache.contains(cached)

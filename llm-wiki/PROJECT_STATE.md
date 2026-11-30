@@ -1,5 +1,9 @@
 # Projektstand
 
+## 2026-11-30 · Vorschaubilder ohne Ablaufdatum
+
+3MF- und G-Code-PNGs bleiben im serverseitigen Bildcache. Der Dienst räumt bekannte verwaiste Einträge normalerweise täglich auf. Er gleicht jede Quelle getrennt ab und lässt nicht bestätigte Verzeichnisse unangetastet. Historische Cachezeilen ohne zuordenbaren Pfad werden beim nächsten Treffer registriert. Ohne bestätigte Zuordnung bleiben sie erhalten. 360 lokale Python-Tests bestanden.
+
 ## 2026-11-30 · G-Code-PNGs dauerhaft zwischenspeichern
 
 Die Druckwegansicht rendert das PNG einmal im Browser. Die App übernimmt das erzeugte PNG anschließend in den gemeinsamen serverseitigen Vorschaubild-Cache. Eine neue Seite oder die PWA lädt das Bild über die Dateiliste. Identität, Ablauf und Löschen folgen dem vorhandenen Vorschaucache. Die synthetische Browserprüfung öffnet eine neue PWA-Seite bei blockiertem Modell-Endpunkt und prüft, dass das gespeicherte Bild vollständig dekodiert. 359 lokale Python-Tests bestanden.

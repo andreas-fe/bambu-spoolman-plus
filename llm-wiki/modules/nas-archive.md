@@ -31,3 +31,5 @@ Restore-Nachbesserung in Prüfung: neue Kontroll-/Datenverbindung für vollstän
 Die Speicherübersicht in Desktop und PWA zeigt am Drucker die Summe der gefundenen Druckdateien in Hauptverzeichnis, Cache und Modellordner. Fehlende Verzeichnisse werden als Teilabgleich ausgewiesen. Der A1 liefert auf dem geprüften lokalen FTPS-Weg keine Kapazitätswerte (FEAT, SITE HELP, SITE DF und STAT / antworteten mit 502). Die eingetragene microSD-Nennkapazität (Vorgabe 32 GB) abzüglich der gefundenen Druckdateien ergibt eine ausdrücklich rechnerische Obergrenze. Weitere Dateien und die Formatierung sind im Wert nicht enthalten. Die Einstellung liegt unter **Einstellungen → Druckerspeicher**. Beim NAS zeigt die Übersicht Belegung, verfügbaren Platz und Gesamtgröße des Archivvolumes einschließlich anderer Daten auf dem Volume. Die Größe der registrierten Archivdateien wird separat ausgewiesen.
 
 - G-Code-PNGs bleiben im gemeinsamen Vorschaucache über das Neuladen hinaus verfügbar. Desktop und PWA verwenden dieselben Cache-Einträge.
+
+- Vorschaubild-Cache ohne Zeit- oder LRU-Verdrängung. Zyklische Bereinigung nur nach bestätigtem Dateibestand pro Quelle.

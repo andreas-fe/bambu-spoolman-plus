@@ -378,3 +378,5 @@ Restore-Nachbesserung in Prüfung: neue Kontroll-/Datenverbindung für vollstän
 - microSD-Nennkapazität für den Drucker einstellbar, Vorgabe 32 GB, mit gekennzeichneter Obergrenze für freien Platz.
 
 - G-Code-PNGs bleiben im gemeinsamen Vorschaucache über das Neuladen hinaus verfügbar. Desktop und PWA verwenden dieselben Cache-Einträge.
+
+- Vorschaubild-Cache ohne Zeit- oder LRU-Verdrängung. Zyklische Bereinigung nur nach bestätigtem Dateibestand pro Quelle.

@@ -2508,6 +2508,17 @@ def main():
                 logger.exception("Wiederaufnahme fehlgeschlagen")
     threading.Thread(target=retry_worker, daemon=True).start()
 
+    def preview_cleanup_runner():
+        delay=300
+        while True:
+            time.sleep(delay)
+            try:
+                delay=86400 if printer_storage.prune_previews() else 300
+            except Exception:
+                delay=300
+                logger.warning('Vorschaubild-Bereinigung konnte den Dateibestand nicht bestätigen.')
+    threading.Thread(target=preview_cleanup_runner,daemon=True).start()
+
     def heartbeat():
         while True:
             if INVENTORY_BACKEND=='spoolman':fetch_spoolman_spools()
