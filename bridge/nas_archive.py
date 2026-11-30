@@ -413,12 +413,12 @@ class Archive:
                             if now-last_check>3:self.check(job);last_check=now
                             if now-last_progress>.5:self.update(job,bytes=size);last_progress=now
                         try:ftp.storbinary('STOR '+remote_temp,source,blocksize=CHUNK,callback=progress)
-                        except ssl.SSLError as exc:
+                        except (ssl.SSLError,TimeoutError,ConnectionError,ftplib.Error) as exc:
                             # Some embedded FTPS peers omit TLS close_notify after
                             # receiving all bytes. Never resend: a fresh full read
                             # must resolve that uncertainty before publication.
-                            if size!=archived['size'] or not (isinstance(exc,ssl.SSLEOFError) or getattr(exc,'reason','') in ('UNEXPECTED_EOF_WHILE_READING','APPLICATION_DATA_AFTER_CLOSE_NOTIFY')):raise
-                            self.update(job,bytes=size,phase='TLS-Abschluss unklar; Upload ohne Wiederholung vollständig prüfen')
+                            if size!=archived['size']:raise
+                            self.update(job,bytes=size,phase='Uploadabschluss unklar; ohne Wiederholung vollständig prüfen')
                     ftp.close()
                     with self.storage.connection() as verified_ftp:
                         ftp=verified_ftp

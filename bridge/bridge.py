@@ -622,6 +622,26 @@ class ImplicitFTP_TLS(ftplib.FTP_TLS):
             conn = self.context.wrap_socket(conn, server_hostname=self.host, session=self.sock.session)
         return conn, size
 
+    def storbinary(self, cmd, fp, blocksize=8192, callback=None, rest=None):
+        # A1's data socket must be closed before waiting for the final FTP
+        # response. FTP_TLS.unwrap() can wait for a TLS shutdown the peer never
+        # sends. TLS remains enabled for the full data stream.
+        self.voidcmd('TYPE I')
+        conn=self.transfercmd(cmd,rest)
+        try:
+            conn.settimeout(max(float(self.timeout or 15),120))
+            while True:
+                block=fp.read(min(blocksize,16384))
+                if not block:break
+                conn.sendall(block)
+                if callback:callback(block)
+        finally:conn.close()
+        previous=self.sock.gettimeout()
+        try:
+            self.sock.settimeout(max(float(previous or 15),60))
+            return self.voidresp()
+        finally:self.sock.settimeout(previous)
+
 def parse_slice_info_config(xml_content: bytes, plate_index: int | None = None,
                             filament_metadata: dict | None = None) -> dict[int, float]:
     if len(xml_content) > MAX_XML_BYTES:
