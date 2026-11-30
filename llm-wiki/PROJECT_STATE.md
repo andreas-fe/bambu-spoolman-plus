@@ -1,5 +1,11 @@
 # Projektstand
 
+## 2026-11-30 · G-Code-Bild direkt aus der 3D-Druckwegansicht
+
+Desktop und PWA exportieren das gerenderte WebGL-Bild der eingebauten 3D-Druckwegansicht als PNG. Die separate Python-Rasterisierung und ihre Segmentstichprobe entfallen. Automatische und manuelle Vorschau greifen auf die vorhandenen 3D-Modelldaten zu. Der Browser hält bis zu 50 PNGs pro Seitenaufruf vor und verwendet beim erneuten Rendern den vorhandenen serverseitigen Geometriecache. Voraussetzung für die Bildgenerierung ist WebGL.
+
+Lokal 358 Python-Tests bestanden. Der Desktop-Browsertest vergleicht das automatisch erzeugte PNG mit dem ersten interaktiven Frame bei gleicher Auflösung pixelgleich. Mobile Bild- und 3D-Ansicht ebenfalls geprüft.
+
 ## 2026-11-30 · Root-Restore und G-Code-Vorschauen produktiv bestätigt
 
 `bambu-spoolman-plus:restore-ftps-20261130` läuft gesund; vollständiger Bridge-Code `233b855` per SHA-256 bestätigt, PR #6. Ursprünglicher Branch/HEAD und vorhandene uncommittete Änderungen erhalten.

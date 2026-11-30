@@ -377,11 +377,10 @@ def test_interrupted_local_delete_recovers_indexed_bytes(setup):
     assert len(resumed.entries())==1
 
 
-def test_plain_gcode_model_png_and_invalid_units():
-    from bridge.gcode_preview import model,metadata,thumbnail
+def test_plain_gcode_model_and_invalid_units():
+    from bridge.gcode_preview import model,metadata
     info=metadata();result=model(io.BytesIO(b'G90\nM83\nG1 X20 E1\nG1 Y20 E1\n'),info,lambda:None)
     assert result['segments']==2
-    png=thumbnail(result,lambda:None);assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png)<20000
     assert info['raw_gcode'] and not info['plates'][0]['filaments']
     with pytest.raises(ValueError):model(io.BytesIO(b'G20\nG1 X20 E1\n'),metadata(),lambda:None)
     with pytest.raises(ValueError):model(io.BytesIO(b'G1 X20\n'),metadata(),lambda:None)
@@ -400,8 +399,7 @@ def test_plain_gcode_details_routes_reuse_bounded_model_renderer(tmp_path):
     result=c.post('/storage/details',data=dict(file=entry['token'])).json
     if result['state']=='loading':result=details_wait(c,result['ticket'])
     assert result['state']=='done' and result['metadata']['raw_gcode']
-    assert result['metadata']['plates'][0]['preview'].startswith('data:image/png;base64,')
-    assert c.post('/storage/preview',data=dict(file=entry['token'])).status_code==200
+    assert result['metadata']['plates'][0]['preview'] is None
     result=c.post('/storage/model',data=dict(file=entry['token'],plate=1)).json
     assert result['state']=='done' and result['model']['segments']==2
     assert c.post('/storage/start-review',data=dict(file=entry['token'],choice='{}')).status_code==409
@@ -439,18 +437,3 @@ def test_restore_tls_error_before_full_send_is_never_accepted(setup):
     f.storbinary=broken
     assert wait(a,a.start('restore',key=key))['state']=='failed'
     assert len(f.files)==1
-
-
-def test_generated_gcode_png_uses_extrusion_width_not_only_centerlines():
-    import zlib,struct
-    from bridge.gcode_preview import model,metadata,thumbnail
-    def covered(width):
-        data=thumbnail(model(io.BytesIO(('M83\n;LINE_WIDTH: '+str(width)+'\nG1 X20 E1\nG1 Y20 E1\n').encode()),metadata(),lambda:None),lambda:None)
-        at=8;compressed=b''
-        while at<len(data):
-            size=struct.unpack_from('>I',data,at)[0];kind=data[at+4:at+8]
-            if kind==b'IDAT':compressed+=data[at+8:at+8+size]
-            at+=12+size
-        rows=zlib.decompress(compressed)
-        return sum(rows[y*1201+1+x*3:y*1201+4+x*3]!=bytes((18,29,40)) for y in range(280) for x in range(400))
-    assert covered(1)>covered(.25)*2
