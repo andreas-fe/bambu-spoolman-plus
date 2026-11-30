@@ -18,7 +18,7 @@ class PreviewCache:
         self.db.execute('CREATE TABLE IF NOT EXISTS previews(key TEXT PRIMARY KEY,path_key TEXT,mime TEXT,data BLOB,created REAL,accessed REAL)');self.db.commit()
     def key(self,entry):return hashlib.sha256(json.dumps([self.namespace,entry],sort_keys=True).encode()).hexdigest()
     def path_key(self,entry):return hashlib.sha256((self.namespace+'|'+entry['path']).encode()).hexdigest()
-    def image_key(self,entry):return self.key(dict(entry,thumbnail_version=3 if entry.get('name','').lower().endswith('.gcode') else 2))
+    def image_key(self,entry):return self.key(dict(entry,thumbnail_version=4 if entry.get('name','').lower().endswith('.gcode') else 2))
     def contains(self,entry):
         with self.lock:return bool(self.db.execute('SELECT 1 FROM previews WHERE key=? AND created>?',(self.image_key(entry),time.time()-self.ttl)).fetchone())
     def get(self,entry):

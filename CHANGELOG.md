@@ -376,3 +376,5 @@ Restore-Nachbesserung in Prüfung: neue Kontroll-/Datenverbindung für vollstän
 - 2026-11-30: Speicherübersicht mit NAS-Volumebelegung, frei verfügbarem Platz, Archivgröße und Summe der gefundenen Druckdateien ergänzt.
 
 - microSD-Nennkapazität für den Drucker einstellbar, Vorgabe 32 GB, mit gekennzeichneter Obergrenze für freien Platz.
+
+- G-Code-PNGs bleiben im gemeinsamen Vorschaucache über das Neuladen hinaus verfügbar. Desktop und PWA verwenden dieselben Cache-Einträge.

@@ -19,6 +19,16 @@ const capture=await page.evaluate(async()=>{
  finally{viewer.dispose();canvas.remove()}
 });
 assert.deepEqual(capture,{matches:true,solid:true});
+// A fresh page must get the persisted PNG without opening the model endpoint.
+const reloaded=await browser.newPage();
+await reloaded.route('**/storage/model',route=>route.abort());
+await reloaded.goto('http://127.0.0.1:5089/pwa/storage');
+await reloaded.selectOption('#file-folder','/cache');
+const cachedGcode=reloaded.locator('#file-rows tr').filter({hasText:'toolpath.gcode'}).locator('img.file-preview');
+await cachedGcode.waitFor();
+assert.match(await cachedGcode.getAttribute('src'),/^\/storage\/thumbnail\?/);
+await cachedGcode.evaluate(img=>img.decode());
+await reloaded.close();
 for(let i=0;i<2;i++){await selectNames(['model.gcode.3mf']);await page.getByRole('button',{name:'Auswahl ins Archiv kopieren',exact:true}).click();await waitJob();assert.equal(await page.evaluate(()=>archiveFiles.length),1)}
 await selectNames(['second.gcode.3mf']);await page.getByRole('button',{name:'Auswahl ins Archiv kopieren',exact:true}).click();await waitJob();assert.equal(await page.evaluate(()=>archiveFiles.length),1);
 await page.getByRole('tab',{name:'Beide',exact:true}).click();await page.waitForFunction(()=>locationScan!==null);assert.equal(await page.locator('#file-rows tr').count(),3);assert.equal(await page.locator('#file-rows .source-archive').count(),2);assert.equal(await page.locator('#file-rows .source-printer').count(),3);

@@ -1360,7 +1360,7 @@ def refresh_printer_status():
     return telemetry.wait_for_state(sequence, timeout=6)
 
 
-from bridge.printer_storage import register_storage
+from bridge.printer_storage import GCODE_THUMBNAIL_LIMIT, register_storage
 
 def storage_ftp():
     ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT);ctx.check_hostname=False;ctx.verify_mode=ssl.CERT_NONE
@@ -2017,6 +2017,8 @@ def protect_requests():
         if not auth or not secrets.compare_digest((auth.username or '').encode(), WEB_USERNAME.encode()) or not secrets.compare_digest((auth.password or '').encode(), WEB_PASSWORD.encode()):
             return Response('Anmeldung erforderlich.', 401, {'WWW-Authenticate': 'Basic realm="Bambu-Spoolman-Plus", charset="UTF-8"'})
     if request.method == 'POST':
+        if request.path == '/storage/gcode-thumbnail':
+            request.max_content_length = GCODE_THUMBNAIL_LIMIT + 8192
         expected = session.get('csrf_token')
         if not expected or not secrets.compare_digest(request.form.get('csrf_token', ''), expected):
             target = '/camera' if request.path == '/devices/light' else '/inventory' if request.path.startswith('/inventory') else '/devices' if request.path.startswith('/devices') else '/settings' if request.path.startswith('/settings') else '/'
