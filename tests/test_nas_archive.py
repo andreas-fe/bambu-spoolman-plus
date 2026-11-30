@@ -226,7 +226,8 @@ def test_batch_copy_move_remove_and_restore(setup):
     restored=wait(a,a.start_batch('restore',job['result']))
     assert restored['state']=='completed' and len(restored['result'])==2
     assert len(set(restored['result']))==2 and len(f.files)==2
-    marks,archived=a.compare_locations(a.listing(f,'/cache'),{'/cache'})
+    assert all(str(Path(path).parent)=='/' for path in restored['result'])
+    marks,archived=a.compare_locations(a.listing(f,'/'),{'/','/cache'})
     assert all(m['state']=='both' for m in archived.values())
     assert all(any(m['match'] for m in v) for v in marks.values())
 
@@ -417,3 +418,39 @@ def test_existing_duplicate_cleanup_is_confirmed_and_hash_verified(setup,corrupt
     assert len(a.entries())==(2 if corrupt else 1)
     assert job['state']==('failed' if corrupt else 'completed') and a.entry(first)
     assert not f.deleted
+
+
+def test_restore_tls_close_without_notify_is_resolved_by_full_readback(setup):
+    import ssl
+    a,f,*_=setup;key=copy(a,f)['result'];original=f.storbinary;calls=[]
+    def closed(cmd,source,**kwargs):
+        calls.append(cmd);original(cmd,source,**kwargs);raise ssl.SSLEOFError(8,'synthetic close without notify')
+    f.storbinary=closed
+    result=wait(a,a.start('restore',key=key))
+    assert result['state']=='completed' and len(calls)==1
+    assert str(Path(result['result']).parent)=='/'
+
+
+def test_restore_tls_error_before_full_send_is_never_accepted(setup):
+    import ssl
+    a,f,*_=setup;key=copy(a,f)['result']
+    def broken(cmd,source,**kwargs):
+        kwargs['callback'](source.read(2));raise ssl.SSLEOFError(8,'synthetic early close')
+    f.storbinary=broken
+    assert wait(a,a.start('restore',key=key))['state']=='failed'
+    assert len(f.files)==1
+
+
+def test_generated_gcode_png_uses_extrusion_width_not_only_centerlines():
+    import zlib,struct
+    from bridge.gcode_preview import model,metadata,thumbnail
+    def covered(width):
+        data=thumbnail(model(io.BytesIO(('M83\n;LINE_WIDTH: '+str(width)+'\nG1 X20 E1\nG1 Y20 E1\n').encode()),metadata(),lambda:None),lambda:None)
+        at=8;compressed=b''
+        while at<len(data):
+            size=struct.unpack_from('>I',data,at)[0];kind=data[at+4:at+8]
+            if kind==b'IDAT':compressed+=data[at+8:at+8+size]
+            at+=12+size
+        rows=zlib.decompress(compressed)
+        return sum(rows[y*1201+1+x*3:y*1201+4+x*3]!=bytes((18,29,40)) for y in range(280) for x in range(400))
+    assert covered(1)>covered(.25)*2

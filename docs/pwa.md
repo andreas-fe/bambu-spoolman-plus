@@ -63,3 +63,5 @@ Die Speicherverwaltung bietet Drucker/NAS-Archiv/Beide mit gemeinsamer Suche, Li
 ## Archividentität und reine G-Code-Vorschau · 30. November 2026
 
 Identische Bytes werden im NAS-Archiv wiederverwendet. Vorhandene doppelte Kopien können nach Bestätigung/Hashprüfung auf eine Kopie reduziert werden. Drucker-/NAS-Tags erscheinen in jeder Ansicht, unbekannte Speicherorte bleiben gekennzeichnet. Druckcache-Dateien sind standardmäßig ausgeblendet und bewusst zuschaltbar. Reine G-Code-Dateien erhalten eine erzeugte PNG-Druckwegansicht und den vorhandenen interaktiven 3D-Betrachter; keine Befehlsausführung, keine gesicherten Material-/Profilangaben und kein Druckstart daraus. Der direkte Löschdialog zeigt Ziel, Namen, Anzahl und Fehler statt unbegrenztem Warten. [Details und Grenzen](nas-archive.md).
+
+Wiederherstellung verwendet standardmäßig das Hauptverzeichnis. G-Code wird auch automatisch als Vorschau aufbereitet; erzeugte PNGs nutzen gefüllte Bahnkörper mit Breite und Schichthöhe entsprechend der 3D-Darstellung (unbekannte Maße angenähert). A1-Uploadabschluss und Vollverifikation sowie erfolgreiche reale Rückübertragung siehe [Archivleitfaden](nas-archive.md).

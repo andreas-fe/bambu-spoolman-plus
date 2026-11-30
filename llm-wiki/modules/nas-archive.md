@@ -2,7 +2,7 @@
 
 [INDEX](../INDEX.md) · [Betrieb](../operations.md) · [Ausführliche Anleitung](../../docs/nas-archive.md)
 
-Stand 2026-11-30: `bambu-spoolman-plus:storage-fix-20261130` produktiv gesund; Code `7c22587`, Archivmount geprüft, A1 verbunden/IDLE, Daten erhalten.
+Stand 2026-11-30: `bambu-spoolman-plus:restore-ftps-20261130` produktiv gesund; Code `233b855`, Archivmount geprüft, A1 verbunden/IDLE, Daten erhalten.
 
 Quellen: [nas_archive.py](../../bridge/nas_archive.py) (`Archive`, `register_archive`), [nas_archive_ui.py](../../bridge/nas_archive_ui.py), [printer_storage](../../bridge/printer_storage.py), [operation_gate](../../bridge/operation_gate.py). Bestehender FTPS-Client, Zugriffssperre und signierte Quellauswahl werden wiederverwendet. Druck-/Bestands-/Kosten-/Profil-Erinnerungen bleiben getrennt.
 
@@ -17,3 +17,11 @@ Tests: [NAS-Archiv](../../tests/test_nas_archive.py), [Bridge-Schutz](../../test
 2026-11-29, Erweiterung produktiv als `nas-browser-20261129` geprüft: gemeinsame Quellenreiter und farblich/textlich getrennte Drucker-/NAS-Zeilen, dieselben lokalen NAS-Details/Bilder/3D, bestätigte Stapelaktionen 1–50. Metadaten-Speicherortvergleich ist kein frischer Hashnachweis; unbekannte Druckerbestände bleiben unbekannt. [Bedienung und Prüfungen](../../docs/nas-archive.md), [gemeinsame Oberfläche](../../bridge/storage_browser_ui.py), [Stapeltest](../../tests/test_nas_archive.py). 345 lokale Tests, NAS 343 bestanden/2 Node-Tests lokal bestätigt; Produktivleseprüfung im Projektstand.
 
 2026-11-30, produktiv als `storage-fix-20261130` aus Code `7c22587` bestätigt: Inhaltsdeduplizierung und explizite Altduplikat-Bereinigung, gemeinsame Speicherort-Tags, direkt modaler Löschdialog für Drucker oder NAS, ausgeblendeter Druckcache mit Schalter und reine G-Code-Druckweg-/PNG-Vorschau. Keine produktiven Löschtests. Quellen und Grenzen im [Archivleitfaden](../../docs/nas-archive.md), 354 Tests lokal, NAS 352 bestanden/2 Node-Tests lokal erfolgreich; tatsächliche rein lesende Betriebsprüfung im PROJECT_STATE.
+
+2026-11-30: Wiederherstellungsziel standardmäßig **Hauptverzeichnis (`/`)**, gemeinsam für Einzel-/Mehrfachauswahl auf Desktop/PWA und bei fehlendem API-Ziel. Druckcache und Modelle bleiben bewusst wählbar. Kein automatischer Transfer.
+
+Restore-Nachbesserung in Prüfung: neue Kontroll-/Datenverbindung für vollständige Uploadverifikation, eng begrenzte TLS-EOF-Auflösung ohne erneutes Senden und bereinigte konkrete Fehlerdiagnosen. G-Code-PNG mit gefüllten Breiten-/Höhenkörpern und eigenem Cacheversionswechsel. 357 Tests lokal bestanden; realer neuer Restore noch zu bestätigen.
+
+2026-11-30: G-Code auch in automatische Vorschauen aufgenommen, Erzeugung seriell und abbrechbar; synthetischer Browsertest erwartet PNG vor dem ersten manuellen Detailaufruf.
+
+2026-11-30 produktiv bestätigt: `restore-ftps-20261130`, Code `233b855`. Standard-Restoreziel Hauptverzeichnis, A1-TLS-Uploadabschluss und frische Vollverifikation; echte Wiederherstellung der betroffenen Nutzerdatei 1/1 mit 668.978 Bytes erfolgreich, kein Druck/Überschreiben. G-Code-PNG mit gefüllten Bahnbreiten/-höhen, automatische G-Code-Erzeugung und Abbruch. 359 lokale Tests, NAS 357 bestanden/2 Node-Tests lokal erfolgreich; Desktop/PWA geprüft. Native Daten und Archivoriginale erhalten, ein bestätigter Rootort ergänzt.
