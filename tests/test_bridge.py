@@ -1786,3 +1786,17 @@ def test_idle_worker_token_is_header_only(monkeypatch):
     assert tapo_worker.printer_is_safe()
     assert 'synthetic-test-token' not in captured[0].full_url
     assert captured[0].get_header('X-idle-token')=='synthetic-test-token'
+
+
+def test_printer_card_capacity_setting_validates_and_persists(bridge):
+    client = bridge.app.test_client()
+    assert b'name="sd_capacity_gb"' in client.get('/settings').data
+    assert bridge.printer_sd_capacity_gb() == 32
+    path = '/settings/printer-storage'
+    assert client.post(path, data={'sd_capacity_gb': '64'}).status_code == 403
+    with client.session_transaction() as session:
+        token = session['csrf_token']
+    assert client.post(path, data={'csrf_token': token, 'sd_capacity_gb': '64'}).status_code == 302
+    assert bridge.printer_sd_capacity_gb() == 64
+    assert client.post(path, data={'csrf_token': token, 'sd_capacity_gb': '0'}).status_code == 400
+    assert bridge.printer_sd_capacity_gb() == 64

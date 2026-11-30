@@ -86,7 +86,7 @@ class Storage:
             ftp.close()
 
 
-def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namespace="",handlers=None,read_state=None):
+def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namespace="",handlers=None,read_state=None,sd_capacity_gb=lambda:32):
     cache=PreviewCache(cache_path,namespace)
     storage=Storage(factory)
     signer=lambda:URLSafeTimedSerializer(app.secret_key,salt='printer-file-v1')
@@ -108,7 +108,7 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
     from .nas_archive import Archive, register_archive
     storage.archive=Archive(os.getenv('NAS_ARCHIVE_DIR'),storage,refresh_idle,blocked,
         video_folders=os.getenv('NAS_ARCHIVE_VIDEO_FOLDERS','').split(','))
-    register_archive(app,storage.archive,decode,signer,lambda entry:url_for('cached_storage_preview',file=signer().dumps(entry),v=2) if matching_cached_image(entry) else None)
+    register_archive(app,storage.archive,decode,signer,lambda entry:url_for('cached_storage_preview',file=signer().dumps(entry),v=2) if matching_cached_image(entry) else None,sd_capacity_gb=sd_capacity_gb)
     def matching_cached_image(entry):
         if entry['name'].lower().endswith('.gcode'):return None
         hit=cache.get(entry)

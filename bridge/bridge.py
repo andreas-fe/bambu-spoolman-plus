@@ -1502,7 +1502,7 @@ def storage_history(name):
     return [{**dict(r),'cost_label':print_costs.history_label(r['id'])} for r in rows if storage_name(name) in (storage_name(r['filename']),storage_name(r['subtask_name']))][:30]
 
 
-printer_storage=register_storage(app,storage_ftp,storage_blocked,storage_idle,log,cache_path=DB_PATH.parent/"preview-cache.sqlite3",namespace=SERIAL+"|"+PRINTER_IP,read_state=storage_read_state,handlers=dict(context=storage_context,prepare=storage_prepare,start=storage_start,history=storage_history,preflight=readonly_preflight))
+printer_storage=register_storage(app,storage_ftp,storage_blocked,storage_idle,log,cache_path=DB_PATH.parent/"preview-cache.sqlite3",namespace=SERIAL+"|"+PRINTER_IP,read_state=storage_read_state,sd_capacity_gb=lambda:printer_sd_capacity_gb(),handlers=dict(context=storage_context,prepare=storage_prepare,start=storage_start,history=storage_history,preflight=readonly_preflight))
 
 
 auto_light = AutoLight(set_printer_light, lambda: dict(
@@ -1606,6 +1606,24 @@ def save_feature_setting(key, value):
         db.execute('INSERT INTO settings(key,value_json,updated_at) VALUES (?,?,?) ON CONFLICT(key) '
                    'DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at',
                    (key,json.dumps(value),store.now()))
+
+def printer_sd_capacity_gb():
+    value = feature_setting('printer_sd_capacity_gb', 32)
+    return value if type(value) is int and 1 <= value <= 2048 else 32
+
+
+@app.post('/settings/printer-storage')
+def configure_printer_storage():
+    try:
+        capacity = int(request.form.get('sd_capacity_gb', ''))
+        if not 1 <= capacity <= 2048:
+            raise ValueError
+    except ValueError:
+        from bridge.ui import render_form_error
+        return render_form_error('Bitte eine ganze Kartengröße zwischen 1 und 2048 GB eingeben.')
+    save_feature_setting('printer_sd_capacity_gb', capacity)
+    return redirect('/settings?saved=1#printer-storage-settings')
+
 
 @app.post('/settings/idle-power-off')
 def configure_idle_power():
@@ -2409,7 +2427,7 @@ def app_settings():
         mode=db.execute("SELECT value_json FROM settings WHERE key='flow_allowance_mode'").fetchone()
     with inventory_connection(DB_PATH) as db:
         rate=db.execute("SELECT value_json FROM settings WHERE key='electricity_eur_per_kwh'").fetchone()
-    return render_ui(SETTINGS_PAGE+COST_SETTINGS+CONFIG_UI,idle_power=idle_power.status(),auto_light=auto_light.status(),electricity_rate=json.loads(rate[0]) if rate else None,connections=connection_settings(),flow_mode=json.loads(mode['value_json']) if mode else 'always', flow_allowance=bool(option and json.loads(option['value_json']) is True), active='settings', title='Einstellungen', backend=INVENTORY_BACKEND, token=session['csrf_token'], dry_run=DRY_RUN, auto_match=AUTO_MATCH_FILAMENTS, saved=request.args.get('saved') == '1')
+    return render_ui(SETTINGS_PAGE+COST_SETTINGS+CONFIG_UI,sd_capacity_gb=printer_sd_capacity_gb(),idle_power=idle_power.status(),auto_light=auto_light.status(),electricity_rate=json.loads(rate[0]) if rate else None,connections=connection_settings(),flow_mode=json.loads(mode['value_json']) if mode else 'always', flow_allowance=bool(option and json.loads(option['value_json']) is True), active='settings', title='Einstellungen', backend=INVENTORY_BACKEND, token=session['csrf_token'], dry_run=DRY_RUN, auto_match=AUTO_MATCH_FILAMENTS, saved=request.args.get('saved') == '1')
 
 
 def main():
