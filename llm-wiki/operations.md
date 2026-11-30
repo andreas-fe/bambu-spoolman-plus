@@ -12,6 +12,10 @@ Codequellen: [Dockerfile](../bridge/Dockerfile), [Compose](../docker-compose.yml
 - Nach Restore zuerst Backend, DRY_RUN, offene/unklare Aufträge, Zuordnungen und Abschaltautomatik prüfen. Unklare externe Buchungen oder Schaltversuche nicht einfach erneut auslösen.
 - Proxy/TLS ist optional über [Proxy-Beispiel](../docker-compose.proxy.example.yml); ein bestehendes Netz und Zugangsregeln müssen passen. PWA-Installation/Push benötigen passenden sicheren Browserkontext. Keine öffentliche Freigabe durch Wiki-Auftrag.
 
+## Aktueller Speicherbrowser
+
+Der jüngste dokumentierte Referenzstand ist `preview-priority-20261130` aus `549019b`. Der Bildcache liegt im vorhandenen dauerhaften App-Datenverzeichnis. Archivindex und Archivdateien liegen im separaten Archivmount. Der Bildcache lässt sich aus den Quellen regenerieren. Archivinhalte benötigen weiterhin ein eigenes Backup. Nach einem Neustart kann die Bereinigung nach rund fünf Minuten anlaufen und prüft jede erreichbare Quelle unter derselben Sperre wie der Dateizugriff. [Betriebsnachweis](PROJECT_STATE.md#2026-11-30--automatische-vorschau-ohne-seitensperre) · [Bereinigungsdiagramm](../docs/flows/processing.md#tägliche-bereinigung-der-bildvorschau).
+
 ## Root-Restore und G-Code-Vorschauen produktiv
 
 2026-11-30: `bambu-spoolman-plus:restore-ftps-20261130`, Code `233b855`, gesund und alle Bridge-Dateien per SHA bestätigt. Nach reproduziertem Timeout des bisherigen Restorepfads A1-Uploadadapter korrigiert: TLS-Datenkanal schließen, dann Abschlussantwort; neue Verbindung für vollständigen Größen-/SHA-Vergleich, danach eindeutige Veröffentlichung und zweite Vollprüfung. Kein automatischer Wiederholungsupload.

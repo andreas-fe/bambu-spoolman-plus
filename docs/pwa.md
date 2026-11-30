@@ -18,6 +18,8 @@ Das App-Symbol stammt aus derselben AMS-Grafik. Start-URL, Manifest-Scope und Se
 
 ## Druckerspeicher
 
+[Mobile Speicheransicht mit Screenshot und Bedienung](storage-browser.md#vorschaubilder-und-3d-druckwege).
+
 Unter Mehr → Druckerspeicher oder über den Druckerbereich öffnet `/pwa/storage` die mobile Speicheransicht. Sie verwendet dieselben APIs und unveränderten Vorschau-, Platten-, 3D-, Druckstart-, Umbenennungs- und Löschabläufe wie die normale Oberfläche. Mobile Vorgabe: Dateikarten mit großen Bedienelementen, Suche/Ordnerwahl direkt sichtbar, weitere Filter und Cache-Einstellungen einklappbar. Die Ansichtspräferenz wird unabhängig von der Desktopansicht gespeichert. Bild- und 3D-Dialoge passen sich der Bildschirmgröße an; Drehen, Zwei-Finger-Zoom, Schichtauswahl und Vollbild bleiben verfügbar. Laden/Abbrechen und Freigabe des 3D-Betrachters verwenden die bestehenden Implementierungen. Keine Offline-Befehlswarteschlange.
 
 Für Reverse-Proxy-Betrieb kann die optionale Datei `docker-compose.proxy.example.yml` als zusätzliche Compose-Datei verwendet werden. Das bestehende Proxy-Netz über `NGINX_PROXY_NETWORK` wählen; beide Container müssen es teilen. Internes Ziel: `http`, Hostname `bambu-spoolman-bridge` (ohne URL-Präfix), Port 7913. TLS endet am Proxy. Bestehende Zugangsregeln werden nicht automatisch geändert.

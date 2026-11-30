@@ -7,6 +7,7 @@ Start: [Projektstand](PROJECT_STATE.md) → [Architektur](ARCHITECTURE.md) → b
 
 | Modul | Nachschlagen bei |
 |---|---|
+| [Speicherbrowser](../docs/storage-browser.md) | Desktop-/PWA-Screenshots, Speicherschätzung, Vorschau- und Bereinigungsfluss |
 | [NAS-Archiv](modules/nas-archive.md) | Quellen-Tags, Inhaltsidentität, Speicherort-Löschdialog, G-Code-/NAS-Vorschau/3D, FTPS-Jobs und Schaltsperren |
 | [printer](modules/printer.md) | MQTT, Status, Druckdateien, Druckstart |
 | [AMS](modules/ams.md) | Spulenwechsel mit Farbchip-Suche, Rollenbindung, Material/Farbe, gemerkte Drucksteuerung |
