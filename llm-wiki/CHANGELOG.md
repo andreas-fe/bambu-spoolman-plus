@@ -119,3 +119,5 @@ Produktiv bestätigt als `storage-fix-20261130` aus Code `7c22587`: gesund, alle
 2026-11-30: Wiederherstellungsziel standardmäßig **Hauptverzeichnis (`/`)**, gemeinsam für Einzel-/Mehrfachauswahl auf Desktop/PWA und bei fehlendem API-Ziel. Druckcache und Modelle bleiben bewusst wählbar. Kein automatischer Transfer.
 
 Restore-Nachbesserung in Prüfung: neue Kontroll-/Datenverbindung für vollständige Uploadverifikation, eng begrenzte TLS-EOF-Auflösung ohne erneutes Senden und bereinigte konkrete Fehlerdiagnosen. G-Code-PNG mit gefüllten Breiten-/Höhenkörpern und eigenem Cacheversionswechsel. 357 Tests lokal bestanden; realer neuer Restore noch zu bestätigen.
+
+2026-11-30: G-Code auch in automatische Vorschauen aufgenommen, Erzeugung seriell und abbrechbar; synthetischer Browsertest erwartet PNG vor dem ersten manuellen Detailaufruf.

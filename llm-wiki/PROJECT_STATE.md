@@ -181,3 +181,5 @@ Rückbau am 28. November 2026 produktiv abgeschlossen. Hauptcontainer `bambu-spo
 Während der Wiki-Erstellung änderte sich `DEPLOYMENT.md` außerhalb der Schreibschritte dieser Aufgabe (Dateizeit 2026-11-18 18:54 Europe/Berlin). Der neue Schlussabschnitt berichtet die gezielte Großmodellkorrektur der mobilen PWA: 288 lokale Tests, NAS 287 bestanden plus ein dort übersprungener Node-Test, produktive HTTPS-Browserprüfung. Das ist ein externer Bericht, keine hier ausgeführte Prüfung. Persönliche Smartphoneinstallation bleibt laut Bericht offen. Die Prozessansicht allein konnte parallele Arbeit somit nicht ausschließen. Alle übrigen 122 erfassten Bestandsdateien, einschließlich PWA-Code, blieben im Abschlussvergleich unverändert.
 
 Prüfergebnisse dieser Runde stehen im [Wiki-CHANGELOG](CHANGELOG.md).
+
+2026-11-30: G-Code auch in automatische Vorschauen aufgenommen, Erzeugung seriell und abbrechbar; synthetischer Browsertest erwartet PNG vor dem ersten manuellen Detailaufruf.
