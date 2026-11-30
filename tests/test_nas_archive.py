@@ -108,7 +108,7 @@ def test_no_delete_on_changed_or_protected_original(setup):
 def test_missing_disk_space_rejected_before_read(setup,monkeypatch):
     a,f,*_=setup
     from types import SimpleNamespace
-    monkeypatch.setattr('bridge.nas_archive.shutil.disk_usage',lambda _:SimpleNamespace(free=0))
+    monkeypatch.setattr('bridge.nas_archive.shutil.disk_usage',lambda _:SimpleNamespace(total=4096,used=4096,free=0))
     assert copy(a,f)['state']=='failed' and not a.entries() and not f.reads
 
 

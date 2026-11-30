@@ -93,7 +93,8 @@ class Archive:
         try:
             self.check_root()
             if not self.ready:raise ValueError('Archivindex konnte nicht geöffnet werden.')
-            return dict(available=True,free_bytes=shutil.disk_usage(self.root).free,video_folders=list(self.video_folders))
+            usage=shutil.disk_usage(self.root)
+            return dict(available=True,total_bytes=usage.total,used_bytes=usage.used,free_bytes=usage.free,video_folders=list(self.video_folders))
         except (OSError,ValueError):return dict(available=False,error='NAS-Archiv fehlt, ist schreibgeschützt oder nicht verfügbar.',free_bytes=None,video_folders=list(self.video_folders))
 
     def jobs(self):
@@ -470,7 +471,7 @@ def register_archive(app, archive, decode, signer, preview_url=lambda entry:None
         for row in files:
             entry=archive.local_entry(row['id'])
             row['file']=dict(entry,token=signer().dumps(entry),location='archive',archive_id=row['id'],created=row['created'],original=row['original'],source_path=json.loads(row['source'])['path'],sha256=row['sha256'],preview_url=preview_url(entry))
-        return jsonify(**status,files=files,jobs=archive.jobs())
+        return jsonify(**status,archived_bytes=sum(row['size'] for row in files),files=files,jobs=archive.jobs())
 
     @app.get('/api/storage/locations')
     def storage_locations():
