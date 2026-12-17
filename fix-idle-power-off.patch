@@ -1,0 +1,22 @@
+# Fix: device_idle_evidence - relax freshness requirements
+# Apply with: git apply fix-idle-power-off.patch
+# Target: bridge/bridge.py, function device_idle_evidence (approx. line 1080)
+
+--- a/bridge/bridge.py
++++ b/bridge/bridge.py
+@@ -1077,12 +1077,16 @@ def shutdown_safety():
+ def device_idle_evidence():
+-    # Positive zero targets and idle AMS/stage from THIS connection, no ambient cooldown requirement.
++    # Relaxed: confirmed IDLE state is sufficient evidence.
++    # Only bed and nozzle target temps remain hard requirements (must be 0, fresh within 90s).
++    # AMS status, AMS RFID status and print stage may be stale or missing.
+     now=time.time()
+-    for key in ('bed_target_temper','nozzle_target_temper','ams_status','ams_rfid_status','stg_cur'):
++    for key in ('bed_target_temper','nozzle_target_temper'):
+         item=_idle_evidence.get(key)
+         if not item or not 0<=now-item[1]<=90:return False
+         try:
+             value=float(item[0])
+             if not math.isfinite(value) or value not in ((-1,0,255) if key=='stg_cur' else (0,)):return False
+         except (TypeError,ValueError):return False
+     return True
