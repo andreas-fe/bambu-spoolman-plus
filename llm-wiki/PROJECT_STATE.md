@@ -1,5 +1,56 @@
 # Projektstand
 
+## 2026-12-24 · AMS-Buchungen und Leerlaufabschaltung
+
+- GitHub PR #14 enthält die robuste AMS-Zuordnung, die Auftrag-bezogene Auswahl aller aktiven Spulen bei historischen offenen Zuordnungen, die Filterung der Übersicht auf tatsächlich offene Zuordnungen und den bereitgestellten Leerlauf-Abschaltpatch. Zwei GitHub-Testläufe bestanden; lokal `380 passed`.
+- NAS-Sicherung der aktiven Projektkonfiguration, Datenbankdateien und Archivdaten vor dem Wechsel erstellt und mit Prüfsummen verifiziert. Isolierter Testimport der gesicherten Bestandsdaten bestand SQLite-Integritäts- und Fremdschlüsselprüfungen.
+- Aktualisiertes Image mit dem vorhandenen Compose-Aufbau gestartet. Health und MQTT-Verbindung wiederhergestellt. Der bereits laufende Druckauftrag blieb nach dem App-Neustart `RUNNING`.
+- Beim Wiederanlauf wurden sieben eindeutige historische `WAITING_MAPPING`-Aufträge anhand passender Material-/Farbmetadaten abgeschlossen. Dafür entstanden acht Verbrauchszeilen, weil ein Auftrag zwei Filamente enthielt. Der noch laufende Auftrag wurde dadurch nicht gebucht.
+- Compose-Netzwerke, Mounts, internes Inventar und Betriebsmodus blieben erhalten. Aktuelle Bestands- und Archivdaten wurden nicht wiederhergestellt oder zurückgesetzt.
+
+
+## 2026-12-24 · AMS-Zuordnung und Buchung
+
+In der NAS-Datenbank sind mehrere beendete `WAITING_MAPPING`-Aufträge. Die gespeicherten Fehler zeigen, dass passende AMS-Material-/Farbwerte vorhanden sind, aber für den betreffenden Slot keine Rolle im Auftrags-Snapshot gebunden war. In mehreren Fällen existiert genau eine aktive Bestandsspule mit identischem Material und Farbcode. Das erklärt diese Fälle, ohne daraus zu schließen, dass jede frühere Fehlbuchung dieselbe Ursache hatte. Ein weiterer reproduzierbarer Pfad war ein MQTT-Bericht nur mit Tray-ID, den Telemetrie fälschlich als leeren Slot interpretierte.
+
+Lokal korrigiert: ID-only-Deltas erhalten den letzten vollständigen Trayzustand; eine Slot-Bindung darf pro Job automatisch nur dann aus einer eindeutigen passenden Bestandsspule ergänzt werden; doppelte und bekannte leere Rollen warten weiter auf Prüfung. Gesperrte Datenbank-Fingerabdrücke können den MQTT-Abschluss nicht mehr abbrechen. Für verbleibende historische Zuordnungen bietet die Oberfläche alle aktiven Bestandsspulen an. Eine manuelle Auswahl wirkt nur auf diesen Auftrag. Die Startseitenliste enthält nur noch tatsächlich `UNMAPPED` gebliebene Positionen. **380 lokale Tests bestanden.** Der bestehende GitHub-Abschalt-Patch `f72908a` ist bereits auf `main` vorhanden und bleibt in der lokalen Integration erhalten.
+
+Zum Prüfzeitpunkt war auf dem NAS ein Druckauftrag `RUNNING`. Daher wurde nicht deployt und keine Warteschlange verändert. Sieben beendete Aufträge standen weiterhin auf `WAITING_MAPPING`; ihre Bestände wurden für diese Diagnose nicht verändert. Bei Fällen mit genau einer aktiven Rolle und exakt passendem Material/Farbcode kann die lokale Korrektur automatisch planen. Bis zur produktiven Bereitstellung wurden keine Rückstände nachgebucht. Vor Freigabe und möglicher Nachbuchung sind vollständige Sicherung und isolierter Importtest erforderlich. Die Nutzerzuordnung historischer Aufträge darf nicht automatisch an globale AMS-Slots geschrieben werden.
+
+## 2026-12-01 · Progressive Timelapse-Wiedergabe
+
+Produktiv als `timelapse-stream-20261201`, aus dem Arbeitsbaum auf HEAD `8f03347` wurden nur [Player](../bridge/timelapse_player.py) und [gemeinsamer Desktop-/PWA-Dialog](../bridge/nas_archive_ui.py) übernommen. Sie liefern Videodaten bereits während des FTPS-Lesens. AVI erhält nach Abschluss eine separate, ohne erneute Kodierung erstellte Range-Version. Originaldownload, FTPS-Schutz und NAS-Archivprüfung bleiben unverändert. [Modul](modules/nas-archive.md#timelapse-player) und [Bedienung](../docs/storage-browser.md#timelapse-abspielen) dokumentieren die Grenzen.
+
+372 Tests lokal bestanden. Der isolierte NAS-Kandidat lieferte erste AVI-Fragmente bei pausierter synthetischer Quelle und nach Abschluss HTTP 206. Health, Speicherbrowser in Desktop/PWA, Betriebsmodus und Konfiguration nach dem Wechsel bestätigt. Die Anlaufzeit am A1, Browser-Wiedergabe und Proxyverhalten sind noch nicht live verifiziert. [Bereitstellung und Rückweg](../DEPLOYMENT.md#aktueller-produktivstand--progressives-timelapse-streaming)
+
+## 2026-12-01 · Timelapse-Player und Direktdownloads
+
+Produktiv als `timelapse-player-20261201`. Desktop und PWA zeigen **Abspielen …** und **Herunterladen** bei Timelapse. Druckeraufnahmen werden für den Player temporär gelesen. AVI wird mit FFmpeg als MP4 wiedergegeben. Der Browser speichert über die Downloadaktion die Originaldatei. Native Zeitleiste mit HTTP-Range und gemeinsame Drucker-Transfersperre. [Bedienung](../docs/storage-browser.md#timelapse-abspielen) · [Player-API](../bridge/timelapse_player.py) · [D18](DECISIONS.md#2026-12-01--d18-timelapse-player-im-speicherbrowser)
+
+Lokaler Arbeitsbaum auf HEAD `8f03347`. 370 lokale Tests und 368 isolierte NAS-Tests bestanden, zwei Node-Tests dort übersprungen und lokal erfolgreich. Playwright/Chromium prüfte Wiedergabe, Zeitsprünge und bytegleichen Download auf Desktop- und Smartphone-Breite. Health, Desktop und PWA produktiv geprüft. Backups doppelt per SHA-256 und SQLite-Wiederherstellung geprüft. [Bereitstellung](../DEPLOYMENT.md#vorheriger-produktivstand--timelapse-player-und-direktdownloads)
+
+Live-A1: Downloadheader und erster AVI-Dateiblock der echten Aufnahme geprüft. Der Player las dieselbe Aufnahme mit rund 70 MiB vollständig, erzeugte ein H.264-MP4 mit 1536 × 1080 Pixeln und 24,5 Sekunden Laufzeit und lieferte getrennte Bytebereiche über HTTP 206. Ein Zeitsprung in die Mitte wurde per Dekodierung bestätigt. Vorschau anschließend freigegeben.
+
+## 2026-12-01 · Leerlaufabschaltung nach FINISH
+
+Live per Web-API reproduziert: Drucker verbunden, `FINISH` bei 100 %, Heizsollwerte null, Phase 255, Leerlaufprüfung positiv. Die aktivierte 30-Minuten-Automatik blieb ohne Countdown. Die separate Job-Automatik war aus. Der bisherige Code verlangte ausdrücklich `IDLE` und blockierte bei jedem offenen Druckdatensatz. Die Live-API zeigte zwei Drucke in `WAITING_MAPPING`.
+
+Der lokale Code auf HEAD `8f03347` akzeptiert auch sicher bestätigtes `FINISH` und lässt reine manuelle Zuordnungsrückstände aus der Sperrprüfung heraus. Verbrauchs-FTPS reserviert den gemeinsamen Datei-/Schaltinterlock. Isolationstest mit synthetischer MQTT-Meldung, 30 Minuten Testzeit und Token im Prüfendpunkt bestätigte genau einen simulierten Schaltvorgang. `python -m pytest -q`: 368 bestanden.
+
+Produktiv als `idle-finish-20261201` bereitgestellt. Nur `bridge.py` und `idle_power.py` geändert, per SHA-256 abgeglichen. Der isolierte NAS-Kandidat meldete 360 bestandene und zwei übersprungene Node-Tests. Desktop, PWA und Health erfolgreich. Nach dem Wechsel meldete derselbe Drucker bei `FINISH` und 100 % einen fallenden Countdown von 1799 auf 1783 Sekunden. Beide Zuordnungen waren weiterhin offen. Die Hardwareprüfung reicht bis zum laufenden Countdown. [Bereitstellung](../DEPLOYMENT.md#vorheriger-produktivstand--leerlaufabschaltung-nach-finish) · [Tapo-Modul](modules/tapo.md#2026-12-01--leerlauf-nach-finish) · [D17](DECISIONS.md#2026-12-01--d17-geräte-leerlauf-nach-druckende)
+
+## 2026-12-01 · Timelapse und Druckdateien herunterladen
+
+Auf Desktop und in der PWA speichert **Herunterladen** die Originaldatei von der Drucker-Speicherkarte. Druckdateien umfassen `.3mf` und `.gcode`, freigegebene Timelapse-Verzeichnisse liefern `.mp4` und `.avi`. Die Videoliste ist vom NAS-Mount unabhängig. Der Download benutzt die signierte Dateiauswahl sowie die vorhandene Leerlauf-, Auftrags- und Zugriffssperre. [Bedienung](../docs/storage-browser.md#originaldateien-herunterladen) · [Code und Schutzprüfungen](modules/nas-archive.md#direktdownloads-vom-drucker--2026-12-01)
+
+Lokaler Arbeitsbaum auf HEAD `8f03347`. `python -m pytest -q`: 366 bestanden. Chromium bei 1440 × 1000 und 390 × 844 speicherte synthetische 3MF-, MP4- und AVI-Dateien ohne NAS-Mount mit identischem Inhalt und Originalnamen. Fehlerseite bei fehlendem Leerlauf in der mobilen Ansicht geprüft. Der Download wurde zusammen mit dem Player produktiv bereitgestellt. Prüfung auf einem physischen Smartphone steht aus.
+
+## 2026-11-30 · Lange Dateinamen im Dashboard
+
+Ein langer Druckdateiname mit Unterstrichen ragte über das Desktop-Dateifeld in die Restzeit-Spalte. [Das Dateifeld `#subtask`](../bridge/ui.py) bricht den Namen bei Bedarf um und zeigt ihn vollständig. Mit einer synthetischen Druckermeldung in Chromium bei 1440, 850 und 390 Pixeln reproduziert und korrigiert. Start- und Druckeransicht der PWA bei 320 Pixeln ebenfalls geprüft. `python -m pytest -q` ergab 360 bestandene Tests. Lokale Änderung auf HEAD `8f03347`.
+
+Produktiv als `filename-wrap-20261130` bereitgestellt. Gegenüber `preview-priority-20261130` änderte sich im Bridge-Quellstand per SHA-256 nur die CSS-Regel in `ui.py`. Health, Desktop-Auslieferung und PWA geprüft. Nach der kurzen MQTT-Neuverbindung meldete die Bridge denselben laufenden Druckauftrag bei 4 %. [Deployment](../DEPLOYMENT.md#vorheriger-produktivstand--dateinamen-im-dashboard).
+
 ## 2026-11-30 · Speicherbrowser-Dokumentation
 
 [Bedienung mit Desktop- und PWA-Screenshots](../docs/storage-browser.md) und [Verarbeitungsdiagramme](../docs/flows/processing.md#vorschau-von-druckerdateien-und-nas-archiven) ergänzen den Implementierungsstand. Im isolierten Dokumentationslauf wurde ein synthetisches G-Code-PNG in Chromium erstellt und in der PWA bei gesperrter Modellroute aus dem gemeinsamen Cache geladen. Die Geräte- und Releaseprüfungen stehen in den nachfolgenden Einträgen.

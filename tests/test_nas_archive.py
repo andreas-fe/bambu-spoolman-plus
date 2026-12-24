@@ -212,6 +212,11 @@ def test_video_download_ranges_and_remove_confirmation(setup):
     register_archive(app,a,None,lambda:URLSafeTimedSerializer(app.secret_key))
     c=app.test_client();r=c.get('/storage/archive/download/'+key+'?view=1',headers={'Range':'bytes=2-5'})
     assert r.status_code==206 and r.data==b'2345'
+    r.close()
+    with c.get('/storage/archive/download/'+key) as download:
+        assert download.headers['Content-Disposition']=='attachment; filename=test.mp4'
+        assert download.data==b'0123456789'
+    assert c.get('/storage/archive/download/'+key,headers={'Range':'bytes=40-50'}).status_code==416
     assert c.post('/storage/archive/start',data=dict(action='remove',id=key)).status_code==409
     assert not f.deleted
 

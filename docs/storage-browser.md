@@ -1,6 +1,6 @@
 # Speicherbrowser, NAS-Archiv und Vorschauen
 
-Stand: 30. November 2026. Die Screenshots zeigen die Anwendung mit einem simulierten Drucker, einer künstlichen Druckdatei und beispielhaften NAS-Werten. Auf Desktop öffnest du **Druckerspeicher**, in der PWA **Mehr → Druckerspeicher**. [Ausführliche Archivbedienung](nas-archive.md) · [Verarbeitungsdiagramme](flows/processing.md#vorschau-von-druckerdateien-und-nas-archiven)
+Stand: 1. Dezember 2026. Die Screenshots vom 30. November zeigen die Anwendung mit einem simulierten Drucker, einer künstlichen Druckdatei und beispielhaften NAS-Werten. Auf Desktop öffnest du **Druckerspeicher**, in der PWA **Mehr → Druckerspeicher**. [Ausführliche Archivbedienung](nas-archive.md) · [Verarbeitungsdiagramme](flows/processing.md#vorschau-von-druckerdateien-und-nas-archiven)
 
 ![Desktop-Speicherbrowser mit Speicherplatzangaben, Quellen-Reitern und zwischengespeichertem G-Code-PNG](assets/current/storage-browser-desktop.png)
 
@@ -18,6 +18,19 @@ Stand: 30. November 2026. Die Screenshots zeigen die Anwendung mit einem simulie
 | NAS-Archivvolume | Belegung, verfügbarer und gesamter Speicher des Dateisystems, auf dem das Archiv liegt. Andere Daten auf demselben Volume zählen zur Volume-Belegung. Die registrierten Archivdateien stehen zusätzlich als eigene Summe darunter. |
 
 ![Einstellung für die microSD-Nennkapazität mit 32 GB als Vorgabe](assets/current/storage-card-settings.png)
+
+## Originaldateien herunterladen
+
+- **3D-Modelle und Druckdateien:** Tippe oder klicke in der Dateizeile auf **Herunterladen**. Der Browser speichert die vorhandene `.3mf` (einschließlich `.gcode.3mf`) oder `.gcode` mit ihrem Dateinamen.
+- **Timelapse:** Wähle unter **Timelapse auf dem Drucker** ein freigegebenes Videoverzeichnis und **Videos lesen**. Neben der Aufnahme findest du **Herunterladen** für die ursprüngliche `.mp4` oder `.avi`.
+
+Der Drucker muss für direkte Downloads im bestätigten Leerlauf sein. Der Browser lädt die Dateien über die App von der Speicherkarte, auch ohne NAS-Archiv. Archivierte Dateien können weiterhin bei ausgeschaltetem Drucker heruntergeladen werden.
+
+## Timelapse abspielen
+
+Wähle bei einer Aufnahme unter **Timelapse auf dem Drucker** oder **Archivierte Timelapse-Videos** die Aktion **Abspielen …**. Das Fenster bietet Wiedergabe, Pause und eine Zeitleiste. **Herunterladen** im Fenster speichert die Originaldatei.
+
+Bei Videos von der Speicherkarte puffert der Player im bestätigten Leerlauf. MP4 liefert bereits gelesene Bereiche sofort; liegen die Metadaten am Dateiende, muss der Player darauf warten. AVI wandelt die Bridge beim Lesen in abspielbare MP4-Abschnitte um. Sobald die AVI-Vorschau fertig ist, lädt **Zeitsprünge aktivieren** dieselbe Vorschau mit vollständiger Zeitleiste an der aktuellen Position. Ist frühes AVI-Streaming im Browser nicht möglich, versucht der Player nach der Aufbereitung automatisch diese Variante. Fertige Vorschauen sind auch bei inzwischen ausgeschaltetem Drucker verfügbar. Für Videos aus dem NAS-Archiv bleibt der bestehende Ablauf unverändert. Das Schließen des Fensters gibt die temporäre Vorschau frei.
 
 ## Vorschaubilder und 3D-Druckwege
 

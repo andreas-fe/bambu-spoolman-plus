@@ -53,3 +53,15 @@ Ausdrückliche Betreiberfreigabe im aktuellen Auftrag: Falls ein ausgeschalteter
 ## D16 · Rootvorgabe, A1-Uploadabschluss und gefüllte automatische G-Code-Bilder
 
 2026-11-30, Betreiberwunsch: Wiederherstellung standardmäßig ins Hauptverzeichnis; G-Code automatisch berücksichtigen und als gefüllte Bahnkörper wie im 3D-Betrachter darstellen. A1-Adapter schließt TLS-Datenkanal vor Abschlussantwort; bei unklarer Quittung keine Wiederholung, sondern nur nach vollständig gesendeten Bytes neue vollständige Größen-/SHA-Verifikation. Tatsächliche Nutzerdatei erfolgreich wiederhergestellt, ohne Druck/Überschreiben. Unbekannte Querschnittsmaße weiter als angenähert kennzeichnen. OctoPrint als möglicher künftiger Vergleich festgehalten; keine zusätzliche Implementierung nötig, nachdem konkreter Transfer bestätigt wurde.
+
+## 2026-12-01 · D17: Geräte-Leerlauf nach Druckende
+
+Auslöser war der Nutzerbericht über ausbleibendes Abschalten bei `FINISH` und 100 %. Der Zustand zählt bei frischen positiven Gerätebelegen als Leerlauf. Reine manuelle Zuordnungsrückstände aus beendeten Druckaufträgen sperren den Leerlauf-Countdown nicht mehr. Die separate Funktion „Nach diesem Druck ausschalten“ setzt weiterhin eine abgeschlossene Buchung voraus. Tatsächliches FTPS-Lesen für die Verbrauchsermittlung nutzt denselben Schaltinterlock wie der Speicherbrowser. [Tapo-Modul](modules/tapo.md#2026-12-01--leerlauf-nach-finish)
+
+## 2026-12-01 · D18: Timelapse-Player im Speicherbrowser
+
+Nutzerauftrag: Originaldownload und ein Wiedergabefenster wie bei der 3D-Vorschau, einschließlich Bereitstellung. Das Fenster nutzt native Videosteuerung. Druckeraufnahmen werden zur Unterstützung von Zeitsprüngen einmal temporär auf die Bridge gelesen. Die echte A1-Aufnahme lag als AVI vor. FFmpeg konvertiert AVI für die Wiedergabe in H.264-MP4. Herunterladen gibt das ursprüngliche Format aus. [Technische Quellen](modules/nas-archive.md#timelapse-player)
+
+## 2026-12-01 · D19: Drucker-Timelapse beim Lesen streamen
+
+Anlass: Nutzer meldet lange Anlaufzeit und fragt nach Streaming. Lokale Umsetzung: Der Player wartet bei Druckerquellen nicht mehr grundsätzlich auf die vollständige Vorbereitung. MP4 nutzt den wachsenden Puffer, AVI früh verfügbare MP4-Fragmente mit separater, fertig aufbereiteter Version für vollständige Zeitsprünge. FTPS-Schutz, Archivintegritätsprüfung und Originaldownload bleiben erhalten. [Technische Quellen](modules/nas-archive.md#timelapse-player)

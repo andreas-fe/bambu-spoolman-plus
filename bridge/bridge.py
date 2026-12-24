@@ -25,6 +25,7 @@ from bridge.pressure_advance import calibration_choice
 from bridge.ams_selection import selection_fingerprint, spool_matches
 from bridge.auto_power import AutoPowerOff
 from bridge.idle_power import IdlePowerOff
+from bridge.operation_gate import file_operation, io_gate
 from bridge.auto_light import AutoLight
 from bridge.printer_insights import MQTTDiagnostics
 from bridge.print_costs import PrintCosts, COST_PANEL, COST_SETTINGS, decimal_input, summarize as cost_summary
@@ -197,6 +198,7 @@ class Store:
             for name, kind in [('slot_mapping_json', 'TEXT'), ('plate_index', 'INTEGER'), ('dry_run', 'INTEGER'),
                                ('filaments_json', 'TEXT'), ('ams_snapshot_json', 'TEXT'),
                                ('mapping_source', "TEXT NOT NULL DEFAULT ''"),
+                               ('manual_spool_mapping_json', 'TEXT'),
                                ('progress', 'REAL NOT NULL DEFAULT 0'), ('observed_slots_json', "TEXT NOT NULL DEFAULT '[]'"),
                                ('spools_snapshot_json', 'TEXT'), ('cancelled', 'INTEGER NOT NULL DEFAULT 0'),
                                ('estimated', 'INTEGER NOT NULL DEFAULT 0'), ('estimate_reason', "TEXT NOT NULL DEFAULT ''"), ('flow_observed','INTEGER NOT NULL DEFAULT 0'), ('flow_requested','INTEGER'), ('flow_mode',"TEXT NOT NULL DEFAULT 'always'")]:
@@ -382,8 +384,8 @@ class Store:
         with self.connection() as con:
             return [dict(row) for row in con.execute('SELECT * FROM deductions WHERE job_id=?', (job_id,))]
 
-    def set_job_mapping(self, job_id: str, mapping: list[int]) -> bool:
-        """Confirm selected trays and fill only missing role bindings for this job."""
+    def set_job_mapping(self, job_id: str, mapping: list[int], manual_spools: dict[int, int] | None = None) -> bool:
+        """Confirm job-specific trays or directly selected inventory spools."""
         current_slots = load_mapping()
         current_stock = stock_snapshot(fetch_spoolman_spools())
         with self.connection() as con:
@@ -405,6 +407,15 @@ class Store:
             refreshed = con.execute('SELECT slot_mapping_json FROM jobs WHERE id=?', (job_id,)).fetchone()
             slots = json.loads(refreshed['slot_mapping_json'] or '{}')
             stock = json.loads(job['spools_snapshot_json'] or '{}')
+            direct = json.loads(job['manual_spool_mapping_json'] or '{}')
+            for filament_id in range(1, len(mapping) + 1):
+                direct.pop(str(filament_id), None)
+            for filament_id, spool_id in (manual_spools or {}).items():
+                sid = str(spool_id)
+                if sid not in current_stock:
+                    raise ValueError('Die ausgewählte Spule ist nicht mehr aktiv oder nicht verfügbar.')
+                direct[str(filament_id)] = sid
+                stock.setdefault(sid, current_stock[sid])
             for tray in mapping:
                 key = 'external' if tray == 254 else str(tray)
                 if tray in (*range(4), 254) and not slots.get(key) and current_slots.get(key):
@@ -412,8 +423,8 @@ class Store:
                     sid = str(slots[key])
                     if sid not in stock and sid in current_stock:
                         stock[sid] = current_stock[sid]
-            con.execute('UPDATE jobs SET slot_mapping_json=?,spools_snapshot_json=?,error=? WHERE id=?',
-                        (json.dumps(slots),json.dumps(stock),'',job_id))
+            con.execute('UPDATE jobs SET slot_mapping_json=?,spools_snapshot_json=?,manual_spool_mapping_json=?,error=? WHERE id=?',
+                        (json.dumps(slots),json.dumps(stock),json.dumps(direct),'',job_id))
             con.execute('DELETE FROM deductions WHERE job_id=?', (job_id,))
             con.execute("UPDATE jobs SET ams_mapping_json=?, ams_mapping2_json=NULL, mapping_source='USER', updated_at=? WHERE id=?",
                         (json.dumps(mapping), self.now(), job_id))
@@ -670,6 +681,7 @@ def parse_slice_info_config(xml_content: bytes, plate_index: int | None = None,
             filament_metadata[str(f_id)] = {'color': filament.get('color', ''), 'material': filament.get('type', '')}
     return {k: v for k, v in weights.items() if v > 0}
 
+@file_operation
 def extract_weights_via_ftps(filename: str, plate_index: int | None = None,
                              filament_metadata: dict | None = None) -> dict[int, float]:
     if not filename: return {}
@@ -887,12 +899,40 @@ def stock_snapshot(spools: list[dict]) -> dict:
     return result
 
 
+def merge_job_ams_snapshot(snapshot: dict, live_ams: dict) -> dict:
+    """Complete partial start-time tray reports without adopting later spools.
+
+    A1 reports can first contain only tray IDs. Those reports were marked
+    ``known`` and permanently blocked later color/material data from entering
+    the job snapshot. Promote only an explicitly occupied tray with complete
+    metadata. Explicitly empty trays and already complete snapshots stay frozen.
+    """
+    merged = dict(snapshot or {})
+    for slot, tray in live_ams.items():
+        if not isinstance(tray, dict):
+            continue
+        key = str(slot)
+        previous = merged.get(key, {})
+        complete = (tray.get('known') is True and tray.get('available') is True
+                    and bool(str(tray.get('material') or '').strip())
+                    and normalized_color(tray.get('color')) is not None)
+        previous_complete = (previous.get('known') is True and previous.get('available') is True
+                             and bool(str(previous.get('material') or '').strip())
+                             and normalized_color(previous.get('color')) is not None)
+        if not previous.get('known') or (
+                not previous_complete and complete and tray.get('occupied') is True
+                and previous.get('occupied') is not False):
+            merged[key] = dict(tray)
+    return merged
+
+
 def plan_consumption(job: dict, weights: dict, filaments: dict, slots: dict, stock: dict):
     """Plan in centigrams. Freeze this plan before the first API attempt."""
     inventory = json.loads(job.get('ams_snapshot_json') or '{}')
     observed = json.loads(job.get('observed_slots_json') or '[]')
     raw = json.loads(job.get('ams_mapping_json') or 'null')
     raw2 = json.loads(job.get('ams_mapping2_json') or 'null')
+    manual_spools = json.loads(job.get('manual_spool_mapping_json') or '{}')
     remaining = {key: max(0, round(value['remaining_weight'] * 100))
                  for key, value in stock.items() if value.get('remaining_weight') is not None}
     rows, reasons, sources = [], [], set()
@@ -908,6 +948,18 @@ def plan_consumption(job: dict, weights: dict, filaments: dict, slots: dict, sto
             reasons.append('Flusskontrolle: pauschal 2 g je verwendeter Filamentfarbe zusätzlich (Schätzung)')
         filament = filaments.get(str(filament_id), {})
         primary = resolve_tray_for_filament(filament_id, raw, raw2)
+        manually_selected = str(manual_spools.get(str(filament_id)) or '')
+        if manually_selected:
+            if manually_selected not in stock:
+                rows.append(dict(source_key=f'filament:{filament_id}', filament_id=filament_id,
+                                 tray_id=primary, spool_id=None, grams=total/100, status='UNMAPPED',
+                                 detail='Die manuell gewählte Bestandsspule ist nicht mehr verfügbar.'))
+                continue
+            rows.append(dict(source_key=f'filament:{filament_id}', filament_id=filament_id,
+                             tray_id=primary, spool_id=int(manually_selected), grams=total/100,
+                             status='PENDING', detail='Auftragsspezifisch manuell zugeordnete Bestandsspule.'))
+            sources.add('USER')
+            continue
         candidates = []
         if primary is not None:
             sources.add(job.get('mapping_source') or 'MQTT')
@@ -922,6 +974,39 @@ def plan_consumption(job: dict, weights: dict, filaments: dict, slots: dict, sto
             if primary is None and candidates: sources.add('AUTO_COLOR_MATERIAL')
         matched_slots = list(candidates)
         candidates = [slot for slot in candidates if slots.get('external' if slot == 254 else str(slot))]
+        if not candidates:
+            # A physical AMS roll can be perfectly identifiable even when the
+            # operator has not yet saved a slot-to-spool binding. Infer it only
+            # when the Slicer/AMS slot is singular (or explicitly selected) and
+            # exactly one active inventory spool has the same material/color.
+            # Duplicate reels, incomplete colors, and spools bound elsewhere
+            # remain manual-review cases.
+            infer_slots = [primary] if primary is not None else matched_slots
+            if len(infer_slots) == 1:
+                slot = infer_slots[0]
+                tray = inventory.get(str(slot), {})
+                tray_color = normalized_color(tray.get('color'))
+                tray_material = str(tray.get('material') or '').strip().upper()
+                assigned_elsewhere = {str(value) for key, value in slots.items()
+                                      if key != ('external' if slot == 254 else str(slot)) and value}
+                exact = [str(sid) for sid, item in stock.items()
+                         if str(sid) not in assigned_elsewhere
+                         and tray.get('available') is True
+                         and tray_color
+                         and normalized_color(item.get('color')) == tray_color
+                         and tray_material
+                         and str(item.get('material') or '').strip().upper() == tray_material]
+                if len(exact) == 1:
+                    balance = stock[exact[0]].get('remaining_weight')
+                    try:
+                        if balance is not None and float(balance) <= 0:
+                            exact = []
+                    except (TypeError, ValueError, OverflowError):
+                        exact = []
+                if len(exact) == 1:
+                    key = 'external' if slot == 254 else str(slot)
+                    slots[key] = exact[0]
+                    candidates = [slot]
         if not candidates:
             color = normalized_color(filament.get('color'))
             material = str(filament.get('material') or '').strip()
@@ -1199,7 +1284,16 @@ def on_message(client, userdata, msg):
             _device_signatures[key] = encoded
         if changed or state in ('RUNNING','PREPARE','PAUSE'):
             idle_power.activity()
-        record_ams_changes()
+        try:
+            record_ams_changes()
+        except sqlite3.OperationalError as exc:
+            # Fingerprint bookkeeping is secondary to print lifecycle. A busy
+            # inventory DB must not abort this MQTT callback before FINISH is
+            # persisted and its booking worker is queued. The next report will
+            # retry the idempotent fingerprint update.
+            if not any(word in str(exc).lower() for word in ('locked', 'busy')):
+                raise
+            logger.warning('AMS-Fingerabdruck wegen gleichzeitiger Datenbankbuchung verschoben; MQTT-Druckstatus wird weiter verarbeitet.')
 
         if state in ("RUNNING", "PREPARE"):
             previous = store.active_job_id()
@@ -1246,10 +1340,8 @@ def on_message(client, userdata, msg):
                     and slot is not None and slot not in observed):
                 observed.append(slot)
             fields['observed_slots_json'] = json.dumps(observed)
-            snapshot = json.loads(job.get('ams_snapshot_json') or '{}')
-            for tid, tray in ams_state.items():
-                if not snapshot.get(str(tid), {}).get('known') and tray.get('known'):
-                    snapshot[str(tid)] = dict(tray)
+            snapshot = merge_job_ams_snapshot(
+                json.loads(job.get('ams_snapshot_json') or '{}'), ams_state)
             fields['ams_snapshot_json'] = json.dumps(snapshot)
             if filename: fields['filename'] = filename
             if subtask: fields['subtask_name'] = subtask
@@ -1547,26 +1639,32 @@ def fresh_connection():
                 and snapshot['last_report_at']>=snapshot['connected_at'])
 
 def shutdown_safety():
-    from bridge.operation_gate import io_gate
     return (fresh_connection() and not io_gate.files and not printer_storage.lock.locked()
             and not ams_write_lock.locked() and device_idle_evidence())
 
 def device_idle_evidence():
-    # Positive zero targets and idle AMS/stage from THIS connection, no ambient cooldown requirement.
+    # Relaxed printer-side idle check: fresh confirmed IDLE state is established
+    # by fresh_connection(). Fresh zero bed/nozzle targets remain required.
+    # AMS/RFID/stage fields can be omitted or stale on otherwise valid reports.
     now=time.time()
-    for key in ('bed_target_temper','nozzle_target_temper','ams_status','ams_rfid_status','stg_cur'):
+    for key in ('bed_target_temper','nozzle_target_temper'):
         item=_idle_evidence.get(key)
         if not item or not 0<=now-item[1]<=90:return False
         try:
             value=float(item[0])
-            if not math.isfinite(value) or value not in ((-1,0,255) if key=='stg_cur' else (0,)):return False
+            if not math.isfinite(value) or value != 0:return False
         except (TypeError,ValueError):return False
     return True
 
 def idle_power_snapshot():
     connected = bool(mqtt_client and mqtt_client.is_connected())
     with store.connection() as db:
-        unresolved=bool(db.execute("SELECT 1 FROM jobs WHERE kind='PRINT' AND state NOT IN ('DONE','FAILED','REJECTED','CANCELLED_ZERO','CLOSED_NO_USAGE','DRY_RUN') LIMIT 1").fetchone())
+        # A completed print awaiting a manual spool assignment remains in the
+        # journal. Actual FTPS reads for its booking still reserve the file gate.
+        unresolved=bool(db.execute(
+            "SELECT 1 FROM jobs WHERE kind='PRINT' AND state NOT IN "
+            "('DONE','FAILED','REJECTED','CANCELLED_ZERO','CLOSED_NO_USAGE','DRY_RUN','WAITING_MAPPING') LIMIT 1"
+        ).fetchone())
     return dict(connected=connected and fresh_connection() and INVENTORY_BACKEND=='internal' and not DRY_RUN,
         state=printer_status.get('state'),active_job=bool(store.active_job_id()) or unresolved,
         other_power_automation=auto_power.status().get('enabled',False),
@@ -1581,7 +1679,6 @@ def idle_power_switch(token):
     return result
 
 idle_power = IdlePowerOff(auto_power_safe, idle_power_switch, idle_power_snapshot, log=log)
-from bridge.operation_gate import io_gate
 io_gate.on_file_end=idle_power.activity
 
 def feature_setting(key, default):
@@ -1969,18 +2066,33 @@ def write_ams_filament():
 
 def job_mapping_forms():
     forms = []
+    try:
+        all_spools = fetch_spoolman_spools()
+    except Exception:
+        all_spools = []
+    spool_options = []
+    for spool in all_spools:
+        filament = spool.get('filament') or {}
+        vendor = (filament.get('vendor') or {}).get('name') or ''
+        product = filament.get('name') or ''
+        material = filament.get('material') or ''
+        color = normalized_color(filament.get('color_hex'))
+        weight = spool.get('remaining_weight')
+        try: weight_label = f" · {float(weight):.1f} g" if weight is not None else ''
+        except (TypeError, ValueError): weight_label = ''
+        name = ' · '.join(part for part in (vendor, product, material, ('#'+color if color else '')) if part)
+        spool_options.append({'id': int(spool['id']), 'label': f"Spule #{spool['id']}"+(' · '+name if name else '')+weight_label})
     for job in store.list_jobs():
-        if job['kind'] != 'PRINT' or job['state'] not in ('RUNNING', 'FINISH_PENDING', 'WAITING_METADATA', 'WAITING_MAPPING'):
+        if job['kind'] != 'PRINT' or job['state'] != 'WAITING_MAPPING':
             continue
-        if any(row['status'] not in ('UNMAPPED', 'PENDING') or row['attempts'] > 0 for row in store.deductions_for_job(job['id'])):
+        planned = store.deductions_for_job(job['id'])
+        if not any(row['status'] == 'UNMAPPED' and row['attempts'] == 0 for row in planned):
             continue
         weights = json.loads(job['weights_json'] or '{}')
-        job['can_close_without_usage']=job['state']=='WAITING_METADATA' and not weights and not store.deductions_for_job(job['id'])
         mapping = json.loads(job['ams_mapping_json'] or '[]')
         mapping2 = json.loads(job['ams_mapping2_json'] or 'null')
         metadata = json.loads(job.get('filaments_json') or '{}')
         inventory = json.loads(job.get('ams_snapshot_json') or '{}')
-        planned = store.deductions_for_job(job['id'])
         preview = []
         if weights and AUTO_MATCH_FILAMENTS and job.get('mapping_source') != 'USER':
             preview, _, _ = plan_consumption(
@@ -2005,8 +2117,19 @@ def job_mapping_forms():
                                      'suggested': suggested, 'color': normalized_color(fil.get('color')), 'material': fil.get('material','')})
         job['assignment_summary'] = (f"{sum(f['tray'] is not None for f in job['filaments'])} von {len(ids)} Filamenten zugeordnet" if weights else '')
         job['slot_labels'] = {slot: f"AMS Slot {slot + 1}" + (f" · {inventory[str(slot)].get('material','')} · {inventory[str(slot)].get('color','')}" if inventory.get(str(slot),{}).get('known') else '') for slot in range(4)}
+        job['spool_options'] = spool_options
+        job['manual_spool_mapping'] = json.loads(job.get('manual_spool_mapping_json') or '{}')
         forms.append(job)
     return forms
+
+def closeable_jobs():
+    result=[]
+    for job in store.list_jobs():
+        if (job['kind']=='PRINT' and job['state']=='WAITING_METADATA'
+                and not json.loads(job.get('weights_json') or '{}')
+                and not store.deductions_for_job(job['id'])):
+            result.append(job)
+    return result
 
 @app.before_request
 def protect_requests():
@@ -2095,7 +2218,7 @@ HTML_TEMPLATE = r"""
     <p class="muted small">Automatische Vorschau und spätere Rückmeldungen erscheinen nach dem Neuladen. Verbrauch wird erst nach Druckende gebucht.</p>
     {% if job.assignment_summary %}<p><strong>{{ job.assignment_summary }}</strong></p>{% endif %}
     {% if job.error %}<p class="muted">{{ job.error }}</p>{% endif %}
-    {% if job.can_close_without_usage %}<p class="notice">Für diesen Auftrag fehlen Verbrauchsmengen. Eine Filamentzuordnung allein kann das nicht beheben. Du kannst ihn unten ohne Buchung schließen; die Entscheidung bleibt im Journal sichtbar.</p>{% else %}
+    <p class="notice">Die automatische Zuordnung wurde nicht eindeutig. Nur dieser Auftrag wartet auf Bestätigung. Verbrauch wird erst nach Druckende gebucht.</p>
     {% for filament in job.filaments %}
     <div class="slot">
       <label for="{{ job.id }}-f{{ filament.id }}">Filament {{ filament.id }}{% if filament.grams is not none %} · {{ '%.2f'|format(filament.grams) }} g{% endif %}
@@ -2103,20 +2226,30 @@ HTML_TEMPLATE = r"""
       </label>
       <select id="{{ job.id }}-f{{ filament.id }}" name="filament_{{ filament.id }}">
         <option value="-1">— Nicht zugeordnet —</option>
-        {% for slot in range(4) %}<option value="{{ slot }}" {% if filament.tray == slot %}selected{% endif %}>{{ job.slot_labels[slot] }}</option>{% endfor %}
-        <option value="254" {% if filament.tray == 254 %}selected{% endif %}>Externe Spule</option>
+        <optgroup label="AMS-Belegung laut aktuellem Druckerstatus">
+        {% for slot in range(4) %}<option value="tray:{{ slot }}" {% if filament.tray == slot and not job.manual_spool_mapping.get(filament.id|string) %}selected{% endif %}>{{ job.slot_labels[slot] }}</option>{% endfor %}
+        <option value="tray:254" {% if filament.tray == 254 and not job.manual_spool_mapping.get(filament.id|string) %}selected{% endif %}>Externe Spule</option>
+        </optgroup>
+        <optgroup label="Alle aktiven Bestandsspulen">
+        {% for spool in job.spool_options %}<option value="spool:{{ spool.id }}" {% if job.manual_spool_mapping.get(filament.id|string)|string == spool.id|string %}selected{% endif %}>{{ spool.label }}</option>{% endfor %}
+        </optgroup>
       </select>
     </div>
     {% endfor %}
-    <button type="submit" style="margin-top:10px">Zuordnung für diesen Auftrag bestätigen</button>{% endif %}
+    <button type="submit" style="margin-top:10px">Zuordnung für diesen Auftrag bestätigen</button>
   </form>
-  {% if job.can_close_without_usage %}<form method="post" action="{{ url_for('close_job_without_usage',job_id=job.id) }}" class="close-job-form">
+  {% else %}<p class="muted">Keine offenen Filamentzuordnungen.</p>{% endfor %}
+</section>
+
+{% if closeable_jobs %}<section class="card"><details class="diagnostics"><summary>Aufträge ohne Verbrauchsdaten <span class="muted small">{{ closeable_jobs|length }}</span></summary>
+  <p class="muted">Für diese Aufträge fehlen Verbrauchsmengen. Eine Filamentzuordnung allein kann das nicht beheben. Du kannst sie ohne Buchung schließen. Die Entscheidung bleibt im Journal sichtbar.</p>
+  {% for job in closeable_jobs %}<form method="post" action="{{ url_for('close_job_without_usage',job_id=job.id) }}" class="close-job-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="confirm" value="close-without-usage">
+    <strong>{{ job.subtask_name or job.filename or job.id[:8] }}</strong>
     <label style="display:flex;flex-direction:row;gap:10px;align-items:center"><input type="checkbox" name="acknowledge" value="yes" required style="width:auto">Ohne Verbrauchsbuchung schließen. Möglichen Materialverbrauch korrigiere ich bei Bedarf separat.</label>
     <button type="submit" class="secondary" style="margin:10px 0 24px">Auftrag ohne Buchung schließen</button>
-  </form>{% endif %}
-  {% else %}<p class="muted">Kein Auftrag mit offener Filamentzuordnung.</p>{% endfor %}
-</section>
+  </form>{% endfor %}
+</details></section>{% endif %}
 
 <section class="card" id="journal-panel"><details class="diagnostics" id="journal-details" open>
   <summary>Buchungsjournal <span class="muted small" id="journal-count">{{deductions|length}} Einträge angezeigt</span></summary>
@@ -2235,6 +2368,7 @@ def index():
         ams=ams_state,
         mapping=load_mapping(),
         mapping_jobs=job_mapping_forms(),
+        closeable_jobs=closeable_jobs(),
         auto_power=auto_power.status(),idle_power=idle_power.status(),active_job_id=store.active_job_id(),
         spools=fetch_spoolman_spools(),
         deductions=journal['entries'],journal=journal,
@@ -2329,17 +2463,21 @@ def manual_deduct():
 @app.route('/jobs/<job_id>/mapping', methods=['POST'])
 def set_job_mapping(job_id):
     try:
-        entries = {int(key.removeprefix('filament_')): int(value) for key, value in request.form.items()
+        entries = {int(key.removeprefix('filament_')): value for key, value in request.form.items()
                    if key.startswith('filament_')}
-        if not entries or any(not 1 <= i <= 256 or tray not in (-1, 0, 1, 2, 3, 254) for i, tray in entries.items()):
+        if not entries or any(not 1 <= i <= 256 or not re.fullmatch(r'(?:-1|(?:0|1|2|3|254)|tray:(?:0|1|2|3|254)|spool:[1-9][0-9]*)', value) for i, value in entries.items()):
             raise ValueError('Invalid mapping')
         mapping = [-1] * max(entries)
-        for i, tray in entries.items():
-            mapping[i - 1] = tray
+        manual_spools = {}
+        for i, value in entries.items():
+            if value.startswith('spool:'):
+                manual_spools[i] = int(value.removeprefix('spool:'))
+            else:
+                mapping[i - 1] = int(value.removeprefix('tray:')) if value.startswith('tray:') else (int(value) if value != '-1' else -1)
     except (TypeError, ValueError):
         return Response('Ungültige Filamentzuordnung.', 400)
     with queued_lock:
-        if job_id in queued_jobs or not store.set_job_mapping(job_id, mapping):
+        if job_id in queued_jobs or not store.set_job_mapping(job_id, mapping, manual_spools):
             return Response('Auftrag wird verarbeitet, ist unbekannt oder enthält bereits Buchungen.', 409)
     job = store.get_job(job_id)
     if job['state'] != 'RUNNING':

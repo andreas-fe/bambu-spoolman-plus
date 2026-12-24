@@ -5,7 +5,7 @@ No inventory database access. No automatic delete, retry, resume or print start.
 import hashlib
 import ftplib
 import ssl
-from contextlib import contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 import json
 import os
 from pathlib import Path
@@ -549,14 +549,19 @@ def register_archive(app, archive, decode, signer, preview_url=lambda entry:None
 
     @app.get('/storage/archive/download/<key>')
     def archive_download(key):
-        try:
-            entry=archive.entry(key)
-            file=archive.opened(key)
-            if os.fstat(file.fileno()).st_size!=entry['size'] or file_hash(file)!=entry['sha256']:file.close();raise ValueError('Archivdatei beschädigt.')
-            file.seek(0)
-            response=send_file(file,download_name=entry['name'],as_attachment=request.args.get('view')!='1' or not entry['name'].lower().endswith('.mp4'),mimetype='video/mp4' if entry['name'].lower().endswith('.mp4') else 'application/octet-stream',conditional=False)
-            response.content_length=entry['size']
-            response.make_conditional(request.environ,accept_ranges=True,complete_length=entry['size'])
-            response.headers['Cache-Control']='no-store';response.headers['X-Content-Type-Options']='nosniff'
-            response.call_on_close(file.close);return response
-        except (ValueError,OSError):return jsonify(error='Archivdatei nicht verfügbar.'),404
+        with ExitStack() as cleanup:
+            try:
+                entry=archive.entry(key)
+                file=cleanup.enter_context(archive.opened(key))
+                if os.fstat(file.fileno()).st_size!=entry['size'] or file_hash(file)!=entry['sha256']:
+                    raise ValueError('Archivdatei beschädigt.')
+                file.seek(0)
+                mp4=entry['name'].lower().endswith('.mp4')
+                response=send_file(file,download_name=entry['name'],as_attachment=request.args.get('view')!='1' or not mp4,mimetype='video/mp4' if mp4 else 'application/octet-stream',conditional=False)
+                response.content_length=entry['size']
+                response.make_conditional(request.environ,accept_ranges=True,complete_length=entry['size'])
+                response.headers['Cache-Control']='no-store';response.headers['X-Content-Type-Options']='nosniff'
+                response.direct_passthrough=False
+                response.call_on_close(cleanup.pop_all().close)
+                return response
+            except (ValueError,OSError,sqlite3.Error):return jsonify(error='Archivdatei nicht verfügbar.'),404

@@ -6,10 +6,14 @@ import re
 import socket
 import threading
 import time
-from contextlib import contextmanager
+import unicodedata
+from contextlib import ExitStack, contextmanager
+from itertools import chain
 from pathlib import PurePosixPath
+from urllib.parse import quote
 from flask import jsonify,request,session,Response,url_for
 from itsdangerous import URLSafeTimedSerializer,BadSignature
+from werkzeug.datastructures import Headers
 from .operation_gate import FileLock
 from .ui import render_ui
 from .preview_cache import PreviewCache
@@ -49,6 +53,46 @@ def parse_listing(lines,folder):
         rows.append(dict(path=path,name=parts[8],size=size,modified=' '.join(parts[5:8])))
     return sorted(rows,key=lambda r:r['name'].casefold())
 
+
+def download_chunks(ftp, stream, size, check):
+    remaining = size
+    next_check = time.monotonic() + 5
+    while remaining:
+        block = stream.recv(64 * 1024)
+        if not block or len(block) > remaining:
+            raise OSError('Dateigröße beim Download geändert.')
+        remaining -= len(block)
+        if time.monotonic() >= next_check:
+            check()
+            next_check = time.monotonic() + 5
+        if remaining:
+            yield block
+    # Keep the last block until the full transfer and FTP completion are confirmed.
+    if stream.recv(1):
+        raise OSError('Dateigröße beim Download geändert.')
+    stream.close()
+    ftp.voidresp()
+    check()
+    if size:
+        yield block
+
+
+def download_headers(name, size):
+    headers = Headers({
+        'Content-Length': str(size),
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Accel-Buffering': 'no',
+    })
+    try:
+        name.encode('ascii')
+    except UnicodeEncodeError:
+        fallback = unicodedata.normalize('NFKD', name).encode('ascii', 'ignore').decode('ascii')
+        headers.set('Content-Disposition', 'attachment', filename=fallback,
+                    **{'filename*': "UTF-8''" + quote(name, safe='')})
+    else:
+        headers.set('Content-Disposition', 'attachment', filename=name)
+    return headers
 
 
 class Storage:
@@ -99,11 +143,14 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
     cache=PreviewCache(cache_path,namespace)
     storage=Storage(factory)
     signer=lambda:URLSafeTimedSerializer(app.secret_key,salt='printer-file-v1')
-    def decode(token):
+    def signed_entry(token):
         if not isinstance(token,str) or len(token)>2048:raise ValueError('Ungültige Dateiauswahl.')
         try:entry=signer().loads(token,max_age=900)
         except BadSignature:raise ValueError('Dateiauswahl abgelaufen. Liste neu laden.')
         if not isinstance(entry,dict) or set(entry)!=set(('path','name','size','modified')):raise ValueError('Ungültige Dateiauswahl.')
+        return entry
+    def decode(token):
+        entry=signed_entry(token)
         if entry['path'].startswith('/nas-archive/'):
             storage.archive.from_local_entry(entry);return entry
         folder=str(PurePosixPath(entry['path']).parent)
@@ -137,13 +184,13 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
     def storage_page():
         import secrets
         session.setdefault('csrf_token',secrets.token_urlsafe(32))
-        return render_ui(PAGE,active='storage',title='Druckerspeicher',token=session['csrf_token'])
+        return render_ui(PAGE,active='storage',title='Druckerspeicher',token=session['csrf_token'],video_folders=storage.archive.video_folders)
     @app.get('/pwa/storage')
     def mobile_storage_page():
         import secrets
         from .storage_mobile import render_mobile_storage
         session.setdefault('csrf_token',secrets.token_urlsafe(32))
-        return render_mobile_storage(PAGE,session['csrf_token'])
+        return render_mobile_storage(PAGE,session['csrf_token'],storage.archive.video_folders)
     @app.get('/api/storage')
     def storage_list():
         if not storage.lock.acquire(timeout=.5):return jsonify(error='Dateizugriff läuft bereits. Bitte kurz warten.'),409
@@ -156,6 +203,73 @@ def register_storage(app,factory,blocked,refresh_idle,log,cache_path=None,namesp
         except ValueError as exc:return jsonify(error=str(exc)),400
         except Exception:return jsonify(error='Druckerspeicher nicht erreichbar. LAN-Zugang und Speicherkarte prüfen.'),503
         finally:storage.lock.release()
+
+    def download_entry(token):
+        from .nas_archive import VIDEO_TYPES, safe_name
+        entry = signed_entry(token)
+        name, path, size = entry['name'], entry['path'], entry['size']
+        folder = str(PurePosixPath(path).parent)
+        video = folder in storage.archive.video_folders and name.lower().endswith(VIDEO_TYPES)
+        expected = folder + '/' + safe_name(name) if video else safe_file(folder, name)
+        if expected != path or type(size) is not int or size < 0:
+            raise ValueError('Ungültige Dateiauswahl.')
+        return entry, video
+
+    def open_download(entry, video, cleanup):
+        def check(continuing=False):
+            state = read_state() if continuing and read_state else None
+            if (state in ('active', 'offline') or
+                    (state != 'idle' and not refresh_idle()) or blocked(entry['name'])):
+                raise ValueError('Der Drucker muss im bestätigten Leerlauf sein und die Datei freigeben.')
+
+        if not storage.lock.acquire(timeout=3):
+            raise ValueError('Ein Dateizugriff läuft bereits. Bitte erneut versuchen.')
+        cleanup.callback(storage.lock.release)
+        check()
+        ftp = storage.factory()
+        cleanup.callback(ftp.close)
+        (storage.archive if video else storage).checked(ftp, entry)
+        check(continuing=True)
+        ftp.voidcmd('TYPE I')
+        stream = ftp.transfercmd('RETR ' + entry['path'])
+        cleanup.callback(stream.close)
+        return download_chunks(ftp, stream, entry['size'], lambda: check(continuing=True))
+
+    from .timelapse_player import register_timelapse_player
+    register_timelapse_player(app, storage.archive, download_entry, open_download)
+
+    @app.get('/storage/download')
+    def storage_download():
+        def error(message, status):
+            page = render_ui(
+                '<section class="panel"><h1>Download fehlgeschlagen</h1><p>{{ message }}</p>'
+                '<a class="button" href="{{ target }}">Zurück zum Druckerspeicher</a></section>',
+                active='storage', title='Download fehlgeschlagen', message=message,
+                target=url_for('mobile_storage_page' if request.args.get('mobile') == '1' else 'storage_page'),
+            )
+            return Response(page, status=status, mimetype='text/html', headers={'Cache-Control': 'no-store'})
+
+        try:
+            entry, video = download_entry(request.args.get('file'))
+            headers = download_headers(entry['name'], entry['size'])
+        except (ValueError, TypeError) as exc:
+            return error(str(exc), 400)
+        if request.method == 'HEAD':
+            return Response(headers=headers, mimetype='application/octet-stream')
+
+        with ExitStack() as cleanup:
+            try:
+                chunks = open_download(entry, video, cleanup)
+                first = next(chunks, None)
+            except ValueError as exc:
+                return error(str(exc), 409)
+            except (OSError, EOFError, ftplib.Error):
+                return error('Datei konnte nicht vollständig vom Drucker gelesen werden. Bitte LAN-Zugang und Speicherkarte prüfen.', 503)
+            body = chain((first,), chunks) if first is not None else ()
+            response = Response(body, headers=headers, mimetype='application/octet-stream')
+            response.call_on_close(cleanup.pop_all().close)
+            return response
+
     @app.get('/storage/thumbnail')
     def cached_storage_preview():
         try:

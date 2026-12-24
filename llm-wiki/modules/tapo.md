@@ -27,3 +27,11 @@ Zusätzlich zur bisherigen jobbezogenen [auto_power](../../bridge/auto_power.py)
 Neue Nutzerentscheidung: Inaktivität aktiviert/30 Minuten, 15/30/60 wählbar, PWA-Nutzung zählt nicht. Positive frische Meldungen derselben Verbindung zu Zustand, Null-Heizsollwerten, AMS/RFID und Phase erforderlich. Alle Abschaltpfade berücksichtigen Datei-/Archiv-/Restore-Sperre. Neustart zählt nicht rückwirkend; unbestätigter Versuch bleibt persistent gesperrt. Kein Zwang zu Raumtemperatur, aber aktive/unklare Heizsollwerte sperren.
 
 337 lokale Python-Tests und synthetische Browserprüfungen; NAS-Testimage separat geprüft. `bambu-spoolman-plus:nas-archive-20261129` produktiv gesund, A1 frisch IDLE/verbunden, Archivmount und Videoliste geprüft. Inaktivität aktiviert/30 Minuten, Lichtautomatik aus/konfigurierbar. Ein echtes Kamerabild lesend bestätigt; keine Geräte-Schreibtests. [Betrieb und genaue Grenzen](../../docs/nas-archive.md).
+
+## 2026-12-01 · Leerlauf nach FINISH
+
+Der Nutzer meldete einen über Nacht eingeschalteten Drucker bei `FINISH` und 100 %. Live waren 30 Minuten konfiguriert und der Countdown in `waiting_status`. Der bestehende Schaltstatus-Endpunkt bestätigte Leerlauf. Beide Heizsollwerte waren null, die Druckphase war 255 und die auftragsbezogene Automatik war aus. Zwei Druckaufträge standen auf `WAITING_MAPPING`.
+
+Die korrigierte Leerlaufautomatik akzeptiert `IDLE` und `FINISH`. Die Bestätigung von MQTT-Frische, Heizsollwerten, AMS/RFID und Druckphase bleibt erforderlich. Ausstehende manuelle Zuordnungen bleiben im Journal. Sie sperren den Leerlauf-Countdown nicht mehr. FTPS-Lesezugriffe zur Verbrauchsermittlung nutzen nun den gemeinsamen Interlock. Andere ungeklärte Druckzustände und die Buchungsvoraussetzung der separaten auftragsbezogenen Abschaltung gelten weiter. [Zustandsprüfung](../../bridge/idle_power.py) · [Bridge-Integration](../../bridge/bridge.py) · [Regressionstest](../../tests/test_bridge.py)
+
+Produktiv bestätigt in `idle-finish-20261201`. Nach Neustart begann bei frischem `FINISH` der 30-Minuten-Countdown. Zwei manuelle Zuordnungen blieben offen. Der tatsächliche Steckdosenschaltvorgang liegt außerhalb dieser Bereitstellungsprüfung. [Betriebsnachweis](../../DEPLOYMENT.md#vorheriger-produktivstand--leerlaufabschaltung-nach-finish)

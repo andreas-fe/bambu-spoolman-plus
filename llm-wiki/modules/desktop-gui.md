@@ -10,6 +10,10 @@ Fachoberflächen: [inventory_ui](../../bridge/inventory_ui.py), [ams_ui](../../b
 
 Dashboard, Journal, Kosten und Live-Log sind in der Bridge integriert. Projektentscheidung: beide Oberflächen parallel erhalten. Das separate historische Tapo-GUI unter `integrations/tapo/` ist kein Beleg für eine native Hauptanwendung.
 
+2026-11-30 lokal in Chromium geprüft. Lange Druckdateinamen brechen im Dateifeld des Statusrasters um. [Desktop-Statusvorlage](../../bridge/bridge.py), [Stil für `#subtask`](../../bridge/ui.py).
+
+Produktiv seit 2026-11-30. Das Desktop-Dashboard lieferte die CSS-Regel zusammen mit dem aktuellen Dateinamen aus. [Projektstand](../PROJECT_STATE.md#2026-11-30--lange-dateinamen-im-dashboard).
+
 Prüfanker: [Bridge-Tests](../../tests/test_bridge.py); Bedienbeispiele in [user-guide](../../docs/user-guide.md). Keine neue visuelle Browserprüfung in dieser Dokumentationsrunde.
 
 ## Spulenwechsel · lokal geprüft 2026-11-29

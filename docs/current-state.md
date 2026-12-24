@@ -1,12 +1,12 @@
 # Aktueller Funktions- und Betriebsstand
 
-**Aktuelle Erweiterung:** [Speicherbrowser und NAS-Archiv](storage-browser.md) mit dauerhaftem Bildcache und Vorrang manueller Aktionen sind als `preview-priority-20261130` produktiv. Beim Release bestanden lokal 360 Tests.
+**Aktuelle Erweiterung:** Der [Timelapse-Player im Speicherbrowser](storage-browser.md#timelapse-abspielen) streamt Druckeraufnahmen progressiv. Originaldownloads bleiben unverändert. Beim Release bestanden lokal 372 Tests.
 
-Stand: **30. November 2026**. Diese Übersicht beschreibt den veröffentlichten Quellstand und die getrennt davon geprüfte Referenzinstallation. Historische Prüfberichte bleiben als solche gekennzeichnet. Individuelle Geräteadressen, Zugangsdaten und Bestandsdaten sind nicht Teil des Repositories.
+Stand: **1. Dezember 2026**. Diese Übersicht beschreibt den veröffentlichten Quellstand und die getrennt davon geprüfte Referenzinstallation.
 
 ## Zusammenfassung
 
-Die Anwendung läuft lokal als Docker-Bridge mit Desktop-Weboberfläche und eigenständiger mobiler PWA unter `/pwa/`. Auf dem Referenz-NAS wurde `bambu-spoolman-plus:preview-priority-20261130` (Quellstand `549019b`) als gesund bestätigt. Der vollständige Bridge-Quellstand wurde beim Deployment per SHA-256 bestätigt. Der Drucker war bei der Abschlussprüfung per MQTT verbunden und `IDLE`. Das ist ein Nachweis zum Prüfzeitpunkt, keine dauerhafte Livezustandsanzeige.
+Die Anwendung läuft lokal als Docker-Bridge mit Desktop-Weboberfläche und mobiler PWA unter `/pwa/`. Auf dem Referenz-NAS läuft `bambu-spoolman-plus:timelapse-stream-20261201`. Health, Desktop und PWA wurden nach dem Wechsel geprüft. [Deployment](../DEPLOYMENT.md#aktueller-produktivstand--progressives-timelapse-streaming)
 
 Die letzte Erweiterung korrigiert Inhaltsduplikate und Löschbedienung mit expliziter Ortswahl, ergänzt Quellen-Tags in allen Ansichten, versteckt den Druckcache standardmäßig und visualisiert reine G-Code-Dateien mit erzeugtem PNG und interaktiven Druckwegen. Der manuelle Spulenwechsel mit gemerkten Flusskalibrierungen bleibt erhalten. Die vorherige ChatGPT-/MCP-Anbindung ist zurückgebaut. Tunnel-Client und MCP-Adapter sind beendet, frühere Assistenzrouten fehlen. RFID/QR, Firmwaremodifikationen und zusätzliche Hardware gehören nicht zum Funktionsumfang.
 
@@ -42,7 +42,7 @@ Gespeichert wird eine Zuordnung zu einer realen **Flusskalibrierung**, kein voll
 
 | Prüfung | Ergebnis und Reichweite |
 |---|---|
-| Python-Suite | **360 Tests lokal bestanden**, Python 3.14.10, temporäre Datenbanken und simulierte Geräte |
+| Python-Suite | **372 Tests lokal bestanden**, temporäre Datenbanken und simulierte Geräte |
 | Neue Speicherlogik | Persistenz, Produkt-/Drucker-/Düsenabgrenzung, geänderte/gelöschte Profile, fehlgeschlagenes Rücklesen ohne Lernen, manuelles Ersetzen, Standard-Löschung getestet |
 | Hintergrundvorschau | Synthetischer Browserlauf mit offener automatischer Vorschauanfrage prüfte Suche, Auswahl und Vorrang beim Aktualisieren. Die neuen Screenshots belegen im separaten Chromium-Lauf die Wiederverwendung des bereits gespeicherten G-Code-PNGs in der PWA. |
 | Browser | Chromium bei 1440×1000 und 390×844: Suche, Farbvarianten, Tastatur/Enter/Escape, andere Belegung, automatische Profilvorauswahl, manuelle Übersteuerung und kein horizontaler Überlauf |
@@ -50,7 +50,7 @@ Gespeichert wird eine Zuordnung zu einer realen **Flusskalibrierung**, kein voll
 | Produktive Lesekontrollen | Health, Desktop/PWA, neue Auswahl-/Profilintegration, Inventar, Speicherseiten, unveränderte native Daten; verbundener Drucker in IDLE |
 | Rückbauprüfung | Keine laufenden Tunnel-/Adapterprozesse oder MCP-Adaptercontainer; beide MCP-Variablen nicht aktiv, frühere Assistenzrouten 404 |
 
-Die aktuelle Suite wurde zusätzlich im isolierten Python-3.11-NAS-Testimage ausgeführt: **358 bestanden, zwei Node-Tests mangels Node übersprungen**; beide lokal bestanden. Ältere Berichte über 270 NAS-Tests sind historische Prüfstände. Browserbreite ersetzt keinen echten Smartphone-Test: Bildschirmtastatur, Screenreader sowie ein neuer echter AMS-Wechsel mit gemerktem Profil bleiben offen. Die neue Memory-Funktion wurde beim Deployment nicht durch einen produktiven Schreibtest angelernt. MQTT-Status ist lesend bestätigt; FTPS-Verzeichnisse und Speicherortvergleich sind lesend bestätigt; Der frühere [bestätigte Root-Restore](../DEPLOYMENT.md#vorheriger-produktivstand-root-restore-und-g-code-vorschauen) und die Release-Tests sind separat dokumentiert.
+Für das progressive Streaming bestanden **372 Tests lokal**. Der isolierte NAS-Kandidat lieferte AVI-Fragmente vor Ende des synthetischen Transfers und anschließend HTTP 206. Die Chromium-Prüfung mit Desktop- und Smartphone-Breite bezog sich auf den vorherigen Player. Ein echter Druckervideotransfer für die Streaming-Änderung steht aus. [Prüfprotokoll](../DEPLOYMENT.md#aktueller-produktivstand--progressives-timelapse-streaming)
 
 ## Betrieb, Sicherung und Rückweg
 

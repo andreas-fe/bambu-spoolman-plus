@@ -15,8 +15,8 @@ window.addEventListener('offline',()=>{byId('storage-connection').textContent='O
 </script></body></html>'''
 
 
-def render_mobile_storage(page, token):
+def render_mobile_storage(page, token, video_folders=()):
     page = page.replace('async function fileFetch(path,options={}){', "async function fileFetch(path,options={}){if(!navigator.onLine)throw Error('Offline · keine Anfrage gesendet.');")
     page = page.replace('Ziehen: drehen · Mausrad / zwei Finger: zoomen', 'Ein Finger: drehen · zwei Finger: zoomen und verschieben')
     page = page.replace("link.href='/?ams_slot='+encodeURIComponent(tray.slot)+'#ams-panel'", "link.href='/pwa/#start'")
-    return render_template_string(SHELL, body=Markup(render_template_string(page, token=token)+'<style>'+MOBILE_STYLE+'</style>'), style=STYLE)
+    return render_template_string(SHELL, body=Markup(render_template_string(page, token=token, video_folders=video_folders)+'<style>'+MOBILE_STYLE+'</style>'), style=STYLE)
