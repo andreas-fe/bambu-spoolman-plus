@@ -1,5 +1,14 @@
 # Projektstand
 
+## 2026-12-24 · AMS-Buchungen und Leerlaufabschaltung
+
+- GitHub PR #14 enthält die robuste AMS-Zuordnung, die Auftrag-bezogene Auswahl aller aktiven Spulen bei historischen offenen Zuordnungen, die Filterung der Übersicht auf tatsächlich offene Zuordnungen und den bereitgestellten Leerlauf-Abschaltpatch. Zwei GitHub-Testläufe bestanden; lokal `380 passed`.
+- NAS-Sicherung der aktiven Projektkonfiguration, Datenbankdateien und Archivdaten vor dem Wechsel erstellt und mit Prüfsummen verifiziert. Isolierter Testimport der gesicherten Bestandsdaten bestand SQLite-Integritäts- und Fremdschlüsselprüfungen.
+- Aktualisiertes Image mit dem vorhandenen Compose-Aufbau gestartet. Health und MQTT-Verbindung wiederhergestellt. Der bereits laufende Druckauftrag blieb nach dem App-Neustart `RUNNING`.
+- Beim Wiederanlauf wurden sieben eindeutige historische `WAITING_MAPPING`-Aufträge anhand passender Material-/Farbmetadaten abgeschlossen. Dafür entstanden acht Verbrauchszeilen, weil ein Auftrag zwei Filamente enthielt. Der noch laufende Auftrag wurde dadurch nicht gebucht.
+- Compose-Netzwerke, Mounts, internes Inventar und Betriebsmodus blieben erhalten. Aktuelle Bestands- und Archivdaten wurden nicht wiederhergestellt oder zurückgesetzt.
+
+
 ## 2026-12-24 · AMS-Zuordnung und Buchung
 
 In der NAS-Datenbank sind mehrere beendete `WAITING_MAPPING`-Aufträge. Die gespeicherten Fehler zeigen, dass passende AMS-Material-/Farbwerte vorhanden sind, aber für den betreffenden Slot keine Rolle im Auftrags-Snapshot gebunden war. In mehreren Fällen existiert genau eine aktive Bestandsspule mit identischem Material und Farbcode. Das erklärt diese Fälle, ohne daraus zu schließen, dass jede frühere Fehlbuchung dieselbe Ursache hatte. Ein weiterer reproduzierbarer Pfad war ein MQTT-Bericht nur mit Tray-ID, den Telemetrie fälschlich als leeren Slot interpretierte.
