@@ -23,7 +23,8 @@ class PrinterTelemetry:
         self._ams_signatures = {i: None for i in range(4)}
         self._ams_commands = {}
         self._ams_command_times = {}
-        self.ams = {i: dict(type='-', material='', color='#888888', remain=-1, available=False, known=False) for i in range(4)}
+        self.ams = {i: dict(type='-', material='', color='#888888', remain=-1,
+                            available=False, known=False, occupied=None) for i in range(4)}
         self.status = dict(state='OFFLINE', progress=0, subtask_name='', active_slot=None,
                            active_slot_label='Kein Slot erkannt', layer=0, stage=None,
                            remaining_minutes=None, remaining_seen_at=0)
@@ -111,8 +112,10 @@ class PrinterTelemetry:
                     current['color'] = '#' + (color_normalizer(tray['tray_color']) or '888888')
                 if 'remain' in tray:
                     current['remain'] = tray['remain']
-                if set(tray) == {'id'}:
-                    current.update(available=False, known=True)
+                # An ID-only delta is not a report that the physical slot is
+                # empty. Only tray_exist_bits can confirm absence. Treating a
+                # partial report as empty used to release the saved spool
+                # assignment during otherwise normal status updates.
                 if 'tray_color' in tray or 'tray_type' in tray:
                     current['seen_at'] = time.time()
                     with self._state_changed:
@@ -122,6 +125,7 @@ class PrinterTelemetry:
             try:
                 bits = int(str(ams['tray_exist_bits']), 16)
                 for tid in self.ams:
+                    self.ams[tid]['occupied'] = bool(bits & (1 << tid))
                     if not bits & (1 << tid):
                         self.ams[tid].update(available=False, known=True)
             except (TypeError, ValueError):

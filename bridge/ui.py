@@ -118,6 +118,7 @@ tbody tr:last-child td{border-bottom:0}
 .setting:last-of-type{border:0}
 .printer-heading{display:grid!important;grid-template-columns:minmax(0,1fr) auto 190px;gap:18px}.printer-illustration svg{width:100%;max-height:190px;display:block}.printer-illustration .printer-print-line{opacity:.45}.printer-illustration.printing .printer-print-line{opacity:1;animation:filament-flow 2s linear infinite}@keyframes filament-flow{to{stroke-dashoffset:-16}}@media(prefers-reduced-motion:reduce){.printer-illustration.printing .printer-print-line{animation:none}}@media(max-width:760px){.printer-heading{grid-template-columns:minmax(0,1fr) 120px}.printer-heading>div:nth-child(2){grid-column:1/-1;grid-row:2}.printer-illustration{grid-column:2;grid-row:1}}
 .status{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:22px}
+#subtask{overflow-wrap:anywhere}
 .status>div{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
 .status>div>.muted{display:block;width:100%;font-size:12px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}

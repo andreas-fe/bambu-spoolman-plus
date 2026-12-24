@@ -58,6 +58,254 @@ def test_invalid_confirm_token_and_folder_never_delete():
     assert not ftp.deleted
 
 
+@pytest.fixture
+def downloads(monkeypatch):
+    import ftplib
+    from itsdangerous import URLSafeTimedSerializer
+
+    class DownloadFTP(FTP):
+        files = {
+            '/model/Würfel.3mf': b'3mf-content',
+            '/cache/toolpath.gcode': b'G1 X20',
+            '/timelapse/Zeitraffer #1.AVI': b'x' * (2 * 65536 + 3),
+            '/timelapse/small.mp4': b'video',
+            '/other/private.mp4': b'private',
+        }
+        retrieved = []
+        stream = None
+        completion_error = False
+
+        def retrlines(self, cmd, callback):
+            folder = cmd[5:].rstrip('/')
+            for path, data in self.files.items():
+                parent, name = path.rsplit('/', 1)
+                if parent == folder:
+                    callback(f'-rw-r--r-- 1 a b {len(data)} Nov 16 10:00 {name}')
+
+        def transfercmd(self, cmd):
+            assert cmd.startswith('RETR ')
+            self.closed = False
+            path = cmd[5:]
+            self.retrieved.append(path)
+            self.stream = FTPStream(self.files[path])
+            return self.stream
+
+        def voidresp(self):
+            assert self.stream.closed
+            if self.completion_error:
+                raise ftplib.error_temp('426 Transfer failed')
+
+    monkeypatch.delenv('NAS_ARCHIVE_DIR', raising=False)
+    monkeypatch.setenv('NAS_ARCHIVE_VIDEO_FOLDERS', '/timelapse')
+    app = Flask(__name__)
+    app.secret_key = 'download-test'
+    ftp = DownloadFTP()
+    state = {'idle': True, 'read': 'idle', 'blocked': False}
+    storage = register_storage(app, lambda: ftp, lambda name: state['blocked'],
+                               lambda: state['idle'], lambda message: None,
+                               read_state=lambda: state['read'])
+    signer = URLSafeTimedSerializer(app.secret_key, salt='printer-file-v1')
+    return app.test_client(), storage, ftp, state, signer
+
+
+@pytest.mark.parametrize(('listing', 'path'), [
+    ('/api/storage?folder=/model', '/model/Würfel.3mf'),
+    ('/api/storage?folder=/cache', '/cache/toolpath.gcode'),
+    ('/api/storage/videos?folder=/timelapse', '/timelapse/Zeitraffer #1.AVI'),
+    ('/api/storage/videos?folder=/timelapse', '/timelapse/small.mp4'),
+])
+def test_original_download_without_nas(downloads, listing, path):
+    from urllib.parse import quote
+
+    client, storage, ftp, _, _ = downloads
+    entry = next(row for row in client.get(listing).json['files'] if row['path'] == path)
+    response = client.get('/storage/download', query_string={'file': entry['token']})
+    assert response.status_code == 200
+    assert response.headers['Content-Disposition'].startswith('attachment;')
+    if path.endswith('Würfel.3mf'):
+        assert "filename*=UTF-8''" + quote(entry['name']) in response.headers['Content-Disposition']
+    assert response.content_length == len(ftp.files[path])
+    assert response.data == ftp.files[path]
+    response.close()
+    assert ftp.closed and ftp.stream.closed and not storage.lock.locked()
+    assert ftp.retrieved == [path] and not ftp.deleted
+    for page in ['/storage', '/pwa/storage']:
+        assert b'<option value="/timelapse">' in client.get(page).data
+
+
+def test_download_rechecks_source_and_job_before_retr(downloads):
+    client, storage, ftp, state, signer = downloads
+    token = client.get('/api/storage?folder=/model').json['files'][0]['token']
+    url = '/storage/download'
+    query = {'file': token, 'mobile': '1'}
+    state['idle'] = False
+    response = client.get(url, query_string=query)
+    assert response.status_code == 409 and b'href="/pwa/storage"' in response.data
+    state.update(idle=True, blocked=True)
+    assert client.get(url, query_string=query).status_code == 409
+    state['blocked'] = False
+    ftp.files['/model/Würfel.3mf'] = b'changed'
+    assert client.get(url, query_string=query).status_code == 409
+    assert client.get(url, query_string={'file': 'invalid'}).status_code == 400
+    unauthorized = signer.dumps(dict(path='/other/private.mp4', name='private.mp4',
+                                     size=7, modified='Nov 16 10:00'))
+    assert client.get(url, query_string={'file': unauthorized}).status_code == 400
+    assert not ftp.retrieved and not storage.lock.locked()
+
+
+def test_stream_disconnect_and_ftp_failure_release_file_lock(downloads):
+    import ftplib
+
+    client, storage, ftp, _, _ = downloads
+    entry = next(row for row in client.get('/api/storage/videos?folder=/timelapse').json['files']
+                 if row['name'].endswith('.AVI'))
+    query = {'file': entry['token']}
+    response = client.get('/storage/download', query_string=query, buffered=False)
+    assert storage.lock.locked() and ftp.stream.tell() == 65536
+    response.close()
+    assert ftp.closed and ftp.stream.closed and not storage.lock.locked()
+
+    ftp.completion_error = True
+    with client.get('/storage/download', query_string=query, buffered=False) as response:
+        chunks = iter(response.response)
+        assert len(next(chunks)) == len(next(chunks)) == 65536
+        with pytest.raises(ftplib.error_temp):
+            next(chunks)
+    assert ftp.closed and ftp.stream.closed and not storage.lock.locked()
+
+
+def prepare_timelapse(client, token):
+    response = client.post('/storage/timelapse/prepare', data={'file': token})
+    assert response.status_code == 202
+    return response.json['ticket']
+
+
+def wait_timelapse(client, ticket, phase):
+    import time
+    until = time.monotonic() + 8
+    while time.monotonic() < until:
+        status = client.get('/storage/timelapse/status/' + ticket).json
+        assert status['phase'] != 'error', status['error']
+        if status['phase'] == phase:
+            return status
+        time.sleep(.02)
+    pytest.fail(f'Die Videovorschau erreichte {phase} nicht.')
+
+
+def ready_timelapse(client, token):
+    ticket = prepare_timelapse(client, token)
+    return ticket, wait_timelapse(client, ticket, 'ready')
+
+
+@pytest.mark.parametrize('extension', ['mp4', 'avi'])
+def test_timelapse_serves_media_before_printer_finishes(downloads, tmp_path, monkeypatch, extension):
+    import shutil
+    import subprocess
+    from threading import Event
+
+    client, storage, ftp, _, _ = downloads
+    if extension == 'avi':
+        if not shutil.which('ffmpeg'):
+            pytest.skip('FFmpeg ist nicht installiert.')
+        sample = tmp_path / 'progressive.avi'
+        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=20',
+                        '-t', '6', '-c:v', 'mjpeg', '-threads', '1', str(sample)], check=True)
+        content = sample.read_bytes()
+        pause_at = 256 * 1024
+    else:
+        content = b'first' + b'x' * (3 * 65536)
+        pause_at = 65536
+    assert len(content) > pause_at + 65536
+    path = '/timelapse/progressive.' + extension
+    ftp.files[path] = content
+    waiting, proceed = Event(), Event()
+    original_recv = FTPStream.recv
+
+    def recv(stream, size):
+        if stream.tell() >= pause_at and not proceed.is_set():
+            waiting.set()
+            if not proceed.wait(8):
+                raise TimeoutError('Testtransfer nicht fortgesetzt')
+        return original_recv(stream, size)
+
+    monkeypatch.setattr(FTPStream, 'recv', recv)
+    entry = next(row for row in client.get('/api/storage/videos?folder=/timelapse').json['files']
+                 if row['path'] == path)
+    ticket = prepare_timelapse(client, entry['token'])
+    try:
+        assert waiting.wait(5)
+        status = wait_timelapse(client, ticket, 'streaming')
+        stream_url = status['url']
+        assert storage.lock.locked() and status['received'] < status['total']
+        with client.get(stream_url, headers={'Range': 'bytes=0-4'}, buffered=False) as media:
+            assert media.headers['X-Accel-Buffering'] == 'no'
+            if extension == 'avi':
+                assert media.status_code == 200 and 'Content-Length' not in media.headers
+                blocks = iter(media.response)
+                prefix = next(blocks)
+                while b'mdat' not in prefix:
+                    prefix += next(blocks)
+                assert prefix[4:8] == b'ftyp' and b'moof' in prefix
+            else:
+                assert media.status_code == 206 and media.get_data() == b'first'
+            assert not proceed.is_set()
+        proceed.set()
+        status = wait_timelapse(client, ticket, 'ready')
+        assert not storage.lock.locked() and status['seekable']
+        with client.get(status['url'], headers={'Range': 'bytes=-5'}) as media:
+            assert media.status_code == 206 and len(media.data) == 5
+        if extension == 'avi':
+            assert status['url'] != stream_url
+            with client.get(stream_url) as media:
+                assert media.data.startswith(prefix)
+            with client.get(status['url']) as media:
+                assert media.data[4:8] == b'ftyp' and b'moof' not in media.data
+    finally:
+        proceed.set()
+        client.post('/storage/timelapse/close/' + ticket)
+
+
+def test_timelapse_player_is_seekable_without_nas(downloads):
+    client, storage, ftp, _, _ = downloads
+    entry = next(row for row in client.get('/api/storage/videos?folder=/timelapse').json['files']
+                 if row['name'] == 'small.mp4')
+    ticket, status = ready_timelapse(client, entry['token'])
+    assert not storage.lock.locked() and ftp.closed
+    assert status['received'] == status['total'] == 5
+    with client.get(status['url'], headers={'Range': 'bytes=1-3'}) as media:
+        assert media.status_code == 206 and media.data == b'ide'
+        assert media.mimetype == 'video/mp4'
+        assert media.headers['Content-Range'] == 'bytes 1-3/5'
+    with client.get(status['url'], headers={'Range': 'bytes=0-0'}) as media:
+        assert media.data == b'v'
+    assert client.post('/storage/timelapse/close/' + ticket).status_code == 204
+    assert client.get(status['url']).status_code == 404
+    model = client.get('/api/storage?folder=/model').json['files'][0]
+    assert client.post('/storage/timelapse/prepare', data={'file': model['token']}).status_code == 400
+
+
+def test_timelapse_avi_playback_keeps_original_download(downloads, tmp_path):
+    import shutil
+    import subprocess
+    if not shutil.which('ffmpeg'):
+        pytest.skip('FFmpeg ist nicht installiert.')
+    client, _, ftp, _, _ = downloads
+    sample = tmp_path / 'test.avi'
+    subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=64x64:r=12',
+                    '-t', '1', '-c:v', 'mpeg4', str(sample)], check=True)
+    content = sample.read_bytes()
+    ftp.files['/timelapse/source.avi'] = content
+    entry = next(row for row in client.get('/api/storage/videos?folder=/timelapse').json['files']
+                 if row['name'] == 'source.avi')
+    ticket, status = ready_timelapse(client, entry['token'])
+    with client.get(status['url']) as media:
+        assert media.status_code == 200 and media.data[4:8] == b'ftyp' and b'avc1' in media.data
+    client.post('/storage/timelapse/close/' + ticket)
+    with client.get('/storage/download', query_string={'file': entry['token']}) as original:
+        assert original.data == content
+        assert original.headers['Content-Disposition'] == 'attachment; filename=source.avi'
+
+
 def test_preview_cache_keeps_old_images_until_verified_source_is_missing(tmp_path,monkeypatch):
     from bridge.preview_cache import PreviewCache
     import bridge.preview_cache as module

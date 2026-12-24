@@ -1,5 +1,29 @@
 # Wiki-Änderungen
 
+## 2026-12-24 · Filamentzuordnung und Buchungsstabilität
+
+- Belegte Fehlerpfade, eindeutige AMS-/Bestandserkennung und Schutz vor Verlust der MQTT-FINISH-Verarbeitung dokumentiert. Die manuelle Auftragszuordnung umfasst aktive Spulen außerhalb des AMS und die Startseite blendet erledigte Zuordnungen aus. 380 lokale Tests bestanden. Keine Hardwarebereitstellung, weil zum Prüfzeitpunkt ein Druck aktiv war und vor dem Datenbankwechsel Sicherung und Testimport ausstehen.
+
+## 2026-12-01 · Progressives Timelapse dokumentiert
+
+- [Player und Datenfluss](modules/nas-archive.md#timelapse-player), [Entscheidung D19](DECISIONS.md#2026-12-01--d19-drucker-timelapse-beim-lesen-streamen), [Projektstand](PROJECT_STATE.md#2026-12-01--progressive-timelapse-wiedergabe) und [Bereitstellung](../DEPLOYMENT.md#aktueller-produktivstand--progressives-timelapse-streaming) ergänzt.
+
+## 2026-12-01 · Timelapse-Player und Direktdownloads bereitgestellt
+
+- [Player und Datenfluss](modules/nas-archive.md#timelapse-player), [Bedienung](../docs/storage-browser.md#timelapse-abspielen) und [Produktivnachweis](PROJECT_STATE.md#2026-12-01--timelapse-player-und-direktdownloads) ergänzt. [D18](DECISIONS.md#2026-12-01--d18-timelapse-player-im-speicherbrowser) hält Originaldownload und temporäre AVI-Konvertierung fest.
+
+## 2026-12-01 · Abschaltbedingungen nach Druckende korrigiert
+
+- [Tapo](modules/tapo.md#2026-12-01--leerlauf-nach-finish) und [Projektstand](PROJECT_STATE.md#2026-12-01--leerlaufabschaltung-nach-finish) dokumentieren Live-Befund, lokale Korrektur und Testnachweis. [D17](DECISIONS.md#2026-12-01--d17-geräte-leerlauf-nach-druckende) hält die Behandlung ausstehender Zuordnungen fest.
+- [Bereitstellung](../DEPLOYMENT.md#vorheriger-produktivstand--leerlaufabschaltung-nach-finish) dokumentiert den produktiven Countdown bei `FINISH` und 100 % sowie den Sicherungs- und Rückweg.
+
+## 2026-12-01 · Direktdownloads dokumentiert
+
+- [NAS-Archiv und Druckerspeicher](modules/nas-archive.md#direktdownloads-vom-drucker--2026-12-01) verlinkt den gemeinsamen Leseweg und seine Schutzprüfungen. [Bedienung](../docs/storage-browser.md#originaldateien-herunterladen) und [Projektstand](PROJECT_STATE.md#2026-12-01--timelapse-und-druckdateien-herunterladen) ergänzen die Desktop-/PWA-Schritte und den lokalen Prüfnachweis.
+
+## 2026-11-30 · Dateinamen im Dashboard
+
+- [Desktop-Modul](modules/desktop-gui.md) und [Projektstand](PROJECT_STATE.md#2026-11-30--lange-dateinamen-im-dashboard) dokumentieren Korrektur, lokale Browserprüfung und Produktivprüfung nach der kurzen MQTT-Neuverbindung.
 
 ## 2026-11-30 · Speicherbrowser und Verarbeitung dokumentiert
 

@@ -49,6 +49,8 @@ Die geplante Aufteilung auf Rollen wird eingefroren. Eine spätere Änderung der
 | Neue Rolle desselben Produkts | Eigene physische Spule anlegen und genau diese zuordnen. |
 | AMS meldet Wechsel, Auswahl ist leer | Tatsächlich eingelegte Rolle prüfen und übernehmen. |
 | Druckstart noch ohne aktiven Slot | Auftrag offenlassen; spätere eindeutige Meldung kann ergänzen. Bei WAITING_MAPPING ausdrücklich prüfen. |
+| AMS-Schacht passt nach Material und Farbe, aber eine Bestandsbindung fehlt | Eine einzige passende, aktive und nicht nachweislich leere Spule kann für diesen Auftrag verwendet werden. Bei mehreren passenden Rollen bleibt die Zuordnung manuell. Die allgemeine Slotbindung wird dabei nicht geändert. |
+| Historischer Auftrag wartet auf manuelle Zuordnung | Bei exakt einem passenden Material-/Farbtreffer wird die Rolle automatisch für diesen Auftrag verwendet. Bei mehreren oder abweichenden Treffern zeigt die Auswahl alle aktiven Bestandsspulen, auch wenn sie aktuell nicht im AMS liegen. Diese manuelle Auswahl gilt nur für den Auftrag und bucht dessen Verbrauch auf die ausgewählte Rolle. Die Übersichtssektion zeigt danach nur noch Positionen, die weiterhin `UNMAPPED` sind. |
 | Farbe absichtlich anders als im Projekt | Auftragszuordnung bestätigen; Bestandsfarbe nicht allein für den Abgleich verfälschen. |
 | Rolle während relevantem Druck gewechselt | Auftragsprüfung durchführen; Teilmengen bleiben geschätzt. |
 | Archivierte Rolle soll verschwinden | Zuordnungen lösen, offene Aufträge klären, „Aus Inventar entfernen“. |

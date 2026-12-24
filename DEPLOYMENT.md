@@ -1,8 +1,34 @@
 # Deployment und Prüfstand
 
-Stand: 30. November 2026. Das Repository enthält den geprüften Plus-Quellstand einschließlich aller neuen Python-Module. Persönliche Infrastruktur, Gerätezugänge, Bestandszahlen, private Sicherungspfade werden nicht veröffentlicht. Referenz-Image-Tags dienen als nachvollziehbare Versionsbezeichnungen, nicht als Zugangsdaten.
+Stand: 1. Dezember 2026. Das Repository enthält den geprüften Plus-Quellstand einschließlich aller neuen Python-Module. Persönliche Infrastruktur, Gerätezugänge, Bestandszahlen und private Sicherungspfade werden nicht veröffentlicht.
 
-## Aktueller Produktivstand · Speicherbrowser und Hintergrundvorschauen
+## Aktueller Produktivstand · Progressives Timelapse-Streaming
+
+`bambu-spoolman-plus:timelapse-stream-20261201` läuft gesund. Das Image baut auf dem vorherigen Produktivimage auf und ändert nur `timelapse_player.py` und `nas_archive_ui.py`. Prüfsummen von Quellkopie und aktivem Container stimmen überein. Health, Desktop- und PWA-Speicherbrowser, PWA-Einstieg und Betriebsmodus wurden nach der Umschaltung überprüft; Umgebung bis auf den Image-Tag, Mounts, Ports, Restart-Policy und Netze blieben unverändert.
+
+372 Tests lokal bestanden. Der isolierte NAS-Kandidat lieferte AVI-MP4-Fragmente bei pausierter synthetischer Quelle und nach Abschluss einen HTTP-206-Bereich. Ein echter Druckervideotransfer oder Browser-Wiedergabetest wurde bei diesem Wechsel nicht durchgeführt. Vorheriges Image sowie prüfsummengesicherte Compose-Konfiguration, Einstellungen und die zwei bisherigen Module bleiben für den Rückweg erhalten. Keine Datenmigration. [Projektstand](llm-wiki/PROJECT_STATE.md#2026-12-01--progressive-timelapse-wiedergabe)
+
+## Vorheriger Produktivstand · Timelapse-Player und Direktdownloads
+
+`bambu-spoolman-plus:timelapse-player-20261201` führte das Videofenster in Desktop-Speicherbrowser und PWA ein. Die App speichert die Originaldateien per Browserdownload. Für AVI-Wiedergabe enthält das Image FFmpeg. Die sieben betroffenen Bridge-Dateien wurden per SHA-256 abgeglichen. Die Containerumgebung bis auf den Image-Tag, Mounts, Ports und Netze wurden verglichen.
+
+370 lokale Tests und 368 isolierte NAS-Tests bestanden. Zwei Node-Tests wurden im NAS-Image übersprungen und bestanden lokal. In Chromium bei 1440 × 1000 und 390 × 844 wurden synthetische MP4- und AVI-Aufnahmen geöffnet, abgespielt, auf der Zeitleiste angesprungen und als unveränderte Originaldateien gespeichert. Konfiguration, Quellen, Daten und Archiv sind doppelt mit Prüfsummen gesichert. SQLite-Integrität und Fremdschlüssel wurden in der isolierten Wiederherstellung geprüft. Für den Rückweg stehen vorheriges Image und Quellsicherung zur Verfügung. [Projektstand](llm-wiki/PROJECT_STATE.md#2026-12-01--timelapse-player-und-direktdownloads)
+
+Am echten A1 wurden Dateiname, Länge und die ersten AVI-Bytes des Direktdownloads geprüft. Für die Wiedergabe las die Bridge die Aufnahme vollständig, konvertierte sie in H.264-MP4 und lieferte getrennte HTTP-Bytebereiche. FFmpeg dekodierte erfolgreich ein Bild an einem Zeitsprung in die Mitte.
+
+## Vorheriger Produktivstand · Leerlaufabschaltung nach FINISH
+
+`bambu-spoolman-plus:idle-finish-20261201` ergänzte gegenüber `filename-wrap-20261130` die Korrektur in `bridge.py` und `idle_power.py`. Prüfsummen, Mounts, Netze, Ports und Containerumgebung bis auf den Image-Tag wurden verglichen. Desktop und PWA lieferten HTTP 200. Der A1 meldete weiterhin `FINISH` und 100 %. Der Countdown fiel von 1799 auf 1783 Sekunden, während beide Zuordnungen offen blieben.
+
+368 lokale Tests und 360 Tests im isolierten NAS-Kandidaten bestanden, dort zwei Node-Tests übersprungen. Sicherung von Konfiguration, Quellen, Daten und Archiv bei gestoppter Bridge, separater SQLite-Integritäts- und Fremdschlüsselcheck sowie zweite lokale Sicherungskopie per Prüfsumme bestätigt. Altimage erhalten. Beim Rückweg nur Image, Einstellungen und die zwei Quellmodule wechseln und aktuelle Daten erhalten. Die erste Sicherung war durch Leserechte blockiert. Die vorherige Bridge startete automatisch wieder. Die zweite Sicherung erfolgte aus einem isolierten Container mit schreibgeschütztem Mount. Die Live-Verifikation endete beim laufenden Countdown. [Projektstand](llm-wiki/PROJECT_STATE.md#2026-12-01--leerlaufabschaltung-nach-finish)
+
+## Vorheriger Produktivstand · Dateinamen im Dashboard
+
+`bambu-spoolman-plus:filename-wrap-20261130` basierte auf `preview-priority-20261130` und ergänzte eine CSS-Regel für den Umbruch langer Druckdateinamen. Der SHA-256-Vergleich bestätigte diese Änderung als einzigen Unterschied im Bridge-Quellstand. Konfiguration und bisherige `ui.py` wurden gesichert. Mounts, Netze, Ports und Betriebsmodus blieben erhalten.
+
+Desktop und PWA antworteten nach dem Wechsel. Die Bridge meldete nach der MQTT-Neuverbindung denselben laufenden Druckauftrag. [Projektstand](llm-wiki/PROJECT_STATE.md#2026-11-30--lange-dateinamen-im-dashboard).
+
+## Speicherbrowser und Hintergrundvorschauen
 
 `bambu-spoolman-plus:preview-priority-20261130` aus `549019b` wurde am 30. November 2026 bereitgestellt. Releaseprüfung: 360 Tests lokal bestanden, im isolierten NAS-Testimage 358 bestanden und zwei Node-Prüfungen dort übersprungen. Beide bestanden lokal. Health und Speicheransichten in Desktop und PWA wurden nach der Umschaltung geprüft. Die automatische Bildvorschau weicht manuellen Dateiaktionen aus. Bereits gespeicherte Bilder bleiben erhalten, solange ihre Quelle bestätigt vorhanden ist.
 

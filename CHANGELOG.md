@@ -1,5 +1,29 @@
 # Änderungen
 
+## 2026-12-24 · AMS-Zuordnung und Druckbuchung stabilisieren
+
+Ein MQTT-Paket nur mit Schacht-ID wird nicht mehr als entfernte Spule interpretiert. Ein Slot ohne gespeicherte Bestandsbindung kann für einen Auftrag nur dann automatisch einer Rolle zugeordnet werden, wenn AMS-Schacht und Slicer-Material/Farbe passen und genau eine aktive passende Spule mit unbekanntem oder positivem Restbestand existiert. Doppelte Rollen, leere Rollen und Bindungen an einen anderen Slot bleiben zur manuellen Prüfung offen. Die globale AMS-Bindung wird durch diese Einzelfall-Erkennung nicht verändert.
+
+Ein SQLite-Sperrfehler beim ergänzenden AMS-Fingerabdruck darf die Verarbeitung eines MQTT-FINISH nicht mehr abbrechen. Die Fingerabdruckprüfung wird beim nächsten Statusbericht erneut versucht. Die vorhandene Abschaltautomatik bleibt erhalten. Der GitHub-Commit [`f72908a`](https://github.com/andreas-fe/bambu-spoolman-plus/commit/f72908a3f2880f439db7201b3d64ab8c3fd07a01) ist bereits auf `main`; die lokale Integration enthält dieselbe Zustandsmaschine. Bei einer offenen historischen Zuordnung können jetzt alle aktiven Bestandsspulen auftragsspezifisch gewählt werden. Die Auswahl verändert keine globale AMS-Belegung. Die Übersichtssektion zeigt ausschließlich Aufträge mit mindestens einer offenen, nicht eindeutigen Filamentposition. Ein einzelner exakter Material-/Farbtreffer kann automatisch zugeordnet werden; mehrere Treffer bleiben zur Auswahl offen. **380 Tests bestanden.** Vor dem Deployment wurden vollständige Sicherungen der aktiven Projektkonfiguration, Datenbanken und Archivdaten erstellt und Prüfsummen verifiziert. Ein isolierter Testimport der gesicherten Bestandsdaten bestand Integritäts- und Fremdschlüsselprüfungen. Der Betreiber hat den Neustart während eines laufenden Drucks ausdrücklich freigegeben und bereits mehrfach erfolgreich getestet.
+
+## 2026-12-01 · Timelapse vom Drucker früher abspielen
+
+Der Desktop- und PWA-Player kann MP4-Bereiche beziehungsweise umgewandelte AVI-Abschnitte liefern, während der Druckertransfer noch läuft. AVI erhält nach der Aufbereitung vollständige Zeitsprünge. Der Originaldownload bleibt unverändert. [Player bedienen](docs/storage-browser.md#timelapse-abspielen)
+
+## 2026-12-01 · Leerlaufabschaltung nach Druckende
+
+Die Leerlaufabschaltung startet ihren Countdown auch bei sicher bestätigtem `FINISH`. Eine ausstehende manuelle Filamentzuordnung bleibt im Journal und blockiert den Countdown nicht. FTPS-Lesezugriffe der Verbrauchsermittlung sind über dieselbe Sperre gegen gleichzeitiges Abschalten geschützt. [Abschaltbedingungen](docs/nas-archive.md#licht-und-inaktivitätsabschaltung)
+
+## 2026-12-01 · Timelapse und Druckdateien herunterladen
+
+Im Desktop-Speicherbrowser und in der PWA lassen sich Modelle (`.3mf`), G-Code und Timelapse-Aufnahmen (`.mp4`, `.avi`) mit ihrem Originalnamen von der Drucker-Speicherkarte herunterladen. Das funktioniert im bestätigten Leerlauf auch ohne eingebundenes NAS-Archiv. [Bedienung](docs/storage-browser.md#originaldateien-herunterladen)
+
+Timelapse-Aufnahmen vom Drucker und aus dem NAS-Archiv lassen sich per **Abspielen …** in einem Fenster mit Zeitleiste ansehen. Der Player bereitet AVI vorübergehend als MP4 auf. [Player bedienen](docs/storage-browser.md#timelapse-abspielen)
+
+## 2026-11-30 · Lange Dateinamen im Dashboard
+
+Das Desktop-Dashboard bricht lange Druckdateinamen innerhalb des Dateifelds um. Der vollständige Name bleibt sichtbar und die benachbarte Restzeit bleibt lesbar.
+
 ## 2026-11-29 · NAS-Archiv und korrigierte Betriebsoptimierungen produktiv
 
 Draft #3 nach Quell-/Produktivabgleich integriert und sicherheitsrelevante Punkte korrigiert: HMS-Bitfelder/Module, MQTT-Reconnect-Frische, tatsächlicher MJPEG-Reader für Desktop/PWA, manuelle Lichtpriorität, positive Inaktivitätsbelege und persistente Fehlversuchssperre. Gemeinsamer Transfer-/Schaltinterlock für alle eigenen Abschaltpfade. Separates NAS-Archiv mit persistenten Jobs, Streaming/Hashkontrolle, zweistufigem Move, eindeutiger Restore-Datei und vollständigem Rücklesen, Video-/Download-/MP4-Range-Unterstützung sowie Desktop/PWA-Oberfläche.

@@ -382,6 +382,89 @@ def test_ams_delta_does_not_erase_matching_attributes(bridge):
     assert json.loads(b.store.get_job(job)['ams_snapshot_json'])['1']['color'] == '#FFFFFF'
 
 
+def test_ams_id_only_delta_does_not_mark_a_loaded_roll_empty(bridge):
+    b = bridge
+    message(b, {'ams': {'ams': [{'tray': [{'id': '1', 'tray_type': 'PLA', 'tray_color': 'FFFFFFFF'}]}],
+                       'tray_exist_bits': '2'}})
+    assert b.ams_state[1]['available'] is True
+    assert b.ams_state[1]['occupied'] is True
+    message(b, {'ams': {'ams': [{'tray': [{'id': '1'}]}]}})
+    assert b.ams_state[1]['available'] is True
+    assert b.ams_state[1]['material'] == 'PLA'
+    assert b.ams_state[1]['color'] == '#FFFFFF'
+    message(b, {'ams': {'tray_exist_bits': '0'}})
+    assert b.ams_state[1]['available'] is False
+    assert b.ams_state[1]['occupied'] is False
+
+
+def test_finish_survives_locked_ams_fingerprint_bookkeeping(bridge, monkeypatch):
+    b = bridge
+    message(b, {'gcode_state': 'RUNNING', 'gcode_file': 'test.3mf'})
+    job = b.store.active_job_id()
+    monkeypatch.setattr(b, 'record_ams_changes',
+                        Mock(side_effect=sqlite3.OperationalError('database is locked')))
+    message(b, {'gcode_state': 'FINISH', 'mc_percent': 100})
+    assert b.store.active_job_id() is None
+    assert b.store.get_job(job)['state'] == 'FINISH_PENDING'
+    assert b.job_queue.get_nowait() == job
+
+
+def test_unique_ams_material_color_can_identify_unbound_stock_spool(bridge):
+    b = bridge
+    b.AUTO_MATCH_FILAMENTS = True
+    b.save_mapping({'0': None, '1': None, '2': None, '3': None, 'external': None})
+    b.ams_state = {int(k): dict(v) for k, v in inventory().items()}
+    b.ams_state[3].update(material='PETG', color='#C59B27', known=True,
+                          available=True, occupied=True)
+    job = finished_job(b, {1: 10}, ams=[3])
+    b.store.update_job(job, mapping_source='USER',
+        filaments_json=json.dumps({'1': {'material': 'PETG', 'color': '#C59B27'}}),
+        slot_mapping_json=json.dumps({'0': '10', '1': '20', '2': None, '3': None, 'external': '50'}),
+        spools_snapshot_json=json.dumps({'14': {'material': 'PETG', 'color': 'C59B27', 'remaining_weight': 900}}))
+    b.process_job(job)
+    rows = b.store.deductions_for_job(job)
+    assert len(rows) == 1
+    assert rows[0]['status'] == 'DRY_RUN'
+    assert rows[0]['tray_id'] == 3
+    assert rows[0]['spool_id'] == 14
+    # Inference is scoped to the job and never silently edits the global AMS map.
+    assert b.load_mapping()['3'] is None
+
+
+def test_duplicate_unbound_stock_stays_in_manual_review(bridge):
+    b = bridge
+    b.AUTO_MATCH_FILAMENTS = True
+    b.ams_state = {int(k): dict(v) for k, v in inventory().items()}
+    b.ams_state[3].update(material='PETG', color='#C59B27', known=True,
+                          available=True, occupied=True)
+    job = finished_job(b, {1: 10}, ams=[3])
+    b.store.update_job(job, mapping_source='USER',
+        filaments_json=json.dumps({'1': {'material': 'PETG', 'color': '#C59B27'}}),
+        slot_mapping_json=json.dumps({'0': '10', '1': '20', '2': None, '3': None, 'external': '50'}),
+        spools_snapshot_json=json.dumps({
+            '14': {'material': 'PETG', 'color': 'C59B27', 'remaining_weight': 900},
+            '15': {'material': 'PETG', 'color': '#C59B27', 'remaining_weight': 800}}))
+    b.process_job(job)
+    rows = b.store.deductions_for_job(job)
+    assert rows[0]['status'] == 'UNMAPPED'
+    assert rows[0]['spool_id'] is None
+
+
+def test_job_ams_snapshot_promotes_only_confirmed_occupied_partial_trays(bridge):
+    b = bridge
+    partial = {'0': {'known': True, 'available': False, 'occupied': True,
+                     'material': '', 'color': '#888888'},
+               '1': {'known': True, 'available': False, 'occupied': False,
+                     'material': '', 'color': '#888888'}}
+    live = {'0': {'known': True, 'available': True, 'occupied': True,
+                  'material': 'PETG', 'color': '#C59B27'},
+            '1': {'known': True, 'available': True, 'occupied': True,
+                  'material': 'PLA', 'color': '#FFFFFF'}}
+    merged = b.merge_job_ams_snapshot(partial, live)
+    assert merged['0']['material'] == 'PETG'
+    assert merged['1']['available'] is False
+
+
 def test_empty_slot_bitmask_blocks_stale_color_match(bridge):
     b = bridge
     message(b, {'ams': {'ams': [{'tray': [{'id': '1', 'tray_type': 'PLA', 'tray_color': 'FFFFFFFF'}]}], 'tray_exist_bits': '0'}})
@@ -586,14 +669,15 @@ def test_changed_slicer_color_explains_unmapped_and_keeps_known_slot(bridge, mon
     assert page.status_code==200 and b'#80FF80' in page.data
 
 
-def test_matching_color_with_missing_spool_mapping_explains_actual_problem(bridge):
+def test_matching_color_with_unique_unbound_spool_can_be_booked(bridge):
     b=bridge;b.AUTO_MATCH_FILAMENTS=True
     b.ams_state={int(k):dict(v) for k,v in inventory().items()}
     b.save_mapping({'0':None,'1':'20'})
     job=finished_job(b,{1:1},ams=[])
     b.store.update_job(job,filaments_json=json.dumps({'1':{'color':'#104831','material':'PLA'}}))
     b.process_job(job)
-    assert 'keine Bestandsrolle im Auftrag' in b.store.deductions_for_job(job)[0]['detail']
+    row=b.store.deductions_for_job(job)[0]
+    assert row['status']=='DRY_RUN' and row['tray_id']==0 and row['spool_id']==10
 
 
 def enable_internal(b):
@@ -957,7 +1041,7 @@ def test_pushall_uses_bounded_sequence_and_checks_publish_failure(bridge):
         bridge.send_pushall(mqtt)
 
 
-def test_running_job_shows_auto_mapping_preview_without_writing_or_booking(bridge):
+def test_mapping_overview_omits_running_job_until_there_is_an_unmapped_plan(bridge):
     b = bridge
     b.AUTO_MATCH_FILAMENTS = True
     job = b.store.create_or_update_running_job('test.3mf', 'Test', None)
@@ -966,14 +1050,11 @@ def test_running_job_shows_auto_mapping_preview_without_writing_or_booking(bridg
                        ams_snapshot_json=json.dumps({'1': {'known': True, 'available': True, 'color': '#FFFFFF', 'material': 'PLA'}}),
                        observed_slots_json='[1]', spools_snapshot_json=json.dumps({'20': {'remaining_weight': 871.88, 'color': 'FFFFFF', 'material': 'PLA'}}))
     before = b.store.get_job(job)
-    form = next(f for f in b.job_mapping_forms() if f['id'] == job)
-    assert form['filaments'][0]['tray'] == 1
-    assert form['filaments'][0]['suggested'] is True
+    assert not any(f['id'] == job for f in b.job_mapping_forms())
     assert b.store.get_job(job) == before
     assert b.store.deductions_for_job(job) == []
     html = b.app.test_client().get('/').text
-    assert 'Automatische Vorschau (Farbe & Material)' in html
-    assert 'Verbrauch wird erst nach Druckende gebucht' in html
+    assert 'Automatische Vorschau (Farbe & Material)' not in html
 
 
 def test_journal_dates_and_live_logs_include_date(bridge):
@@ -1292,6 +1373,48 @@ def test_late_confirmation_fills_missing_role_without_metadata_download(bridge, 
     assert not b.store.set_job_mapping(job,[0])
 
 
+def test_historical_job_mapping_can_select_any_inventory_spool(bridge, monkeypatch):
+    b=bridge;b.DRY_RUN=False
+    job=finished_job(b,{1:4.25},ams=[])
+    b.store.update_job(job,slot_mapping_json=json.dumps({'0':None,'1':None,'2':None,'3':None}),
+                       spools_snapshot_json='{}',filaments_json=json.dumps({'1':{'material':'PLA','color':'#000000'}}))
+    b.process_job(job)
+    b.store.update_job(job,state='WAITING_MAPPING')
+    b.store.replace_unattempted_plan(job,[dict(source_key='filament:1',filament_id=1,tray_id=None,spool_id=None,grams=4.25,status='UNMAPPED')])
+    client=b.app.test_client(); page=client.get('/')
+    assert [j['id'] for j in b.job_mapping_forms()]==[job]
+    assert b'Spule #10' in page.data and b'Spule #50' in page.data
+    with client.session_transaction() as session: token=session['csrf_token']
+    response=client.post(f'/jobs/{job}/mapping',data={'csrf_token':token,'filament_1':'spool:50'})
+    assert response.status_code==302
+    assert json.loads(b.store.get_job(job)['manual_spool_mapping_json'])=={'1':'50'}
+    assert f'/jobs/{job}/mapping'.encode() not in client.get('/').data
+    monkeypatch.setattr(b,'send_spoolman_deduction',Mock(return_value=('DONE','test')))
+    b.process_job(job)
+    row=b.store.deductions_for_job(job)[0]
+    assert row['spool_id']==50 and row['grams']==4.25 and row['status']=='DONE'
+
+
+def test_mapping_overview_shows_only_jobs_with_unmapped_deductions(bridge):
+    b=bridge
+    unresolved=finished_job(b,{1:2},ams=[])
+    b.store.update_job(unresolved,state='WAITING_MAPPING')
+    b.store.replace_unattempted_plan(unresolved,[dict(source_key='filament:1',filament_id=1,tray_id=None,spool_id=None,grams=2,status='UNMAPPED')])
+    resolved=finished_job(b,{1:2},ams=[])
+    b.store.update_job(resolved,state='WAITING_MAPPING')
+    b.store.replace_unattempted_plan(resolved,[dict(source_key='filament:1',filament_id=1,tray_id=0,spool_id=10,grams=2,status='PENDING')])
+    forms=b.job_mapping_forms()
+    assert [job['id'] for job in forms]==[unresolved]
+
+
+def test_manual_spool_mapping_rejects_spool_that_is_no_longer_active(bridge, monkeypatch):
+    b=bridge
+    job=finished_job(b,{1:1},ams=[])
+    monkeypatch.setattr(b,'fetch_spoolman_spools',lambda: [])
+    with pytest.raises(ValueError,match='nicht mehr aktiv'):
+        b.store.set_job_mapping(job,[-1],{1:999})
+
+
 def test_late_confirmation_preserves_captured_role_and_other_slots(bridge):
     b=bridge
     job=finished_job(b,{1:1},[1])
@@ -1400,7 +1523,8 @@ def test_close_metadata_less_job_preserves_audit_without_consumption(bridge):
     b=bridge;job=metadata_less_ended_job(b);c=b.app.test_client();html=c.get('/').text
     assert '/jobs/'+job+'/close-without-usage' in html
     assert 'Ohne Verbrauchsbuchung schließen.' in html
-    assert next(j for j in b.job_mapping_forms() if j['id']==job)['can_close_without_usage']
+    assert not any(j['id']==job for j in b.job_mapping_forms())
+    assert any(j['id']==job for j in b.closeable_jobs())
     with c.session_transaction() as session:token=session['csrf_token']
     with b.store.connection() as db:
         before={t:db.execute('SELECT COUNT(*) FROM '+t).fetchone()[0] for t in ['deductions','consumption_entries','inventory_movements']}
@@ -1717,7 +1841,7 @@ def test_reconnect_requires_new_positive_idle_evidence(bridge,monkeypatch):
     mqtt=Mock();mqtt.is_connected.return_value=True;mqtt.publish.return_value.rc=0;b.mqtt_client=mqtt
     b.mqtt_diagnostics.on_connect();b.mqtt_diagnostics.on_report();b.printer_status.update(state='IDLE',state_seen_at=time.time())
     assert not b.device_idle_evidence()
-    fields=('bed_target_temper','nozzle_target_temper','ams_status','ams_rfid_status','stg_cur')
+    fields=('bed_target_temper','nozzle_target_temper')
     b._idle_evidence.update({k:(0,time.time()) for k in fields})
     assert b.shutdown_safety()
     b.on_connect(mqtt,None,None,0)
@@ -1725,8 +1849,11 @@ def test_reconnect_requires_new_positive_idle_evidence(bridge,monkeypatch):
     b._idle_evidence.update({k:(0,time.time()) for k in fields});b.printer_status.update(state_seen_at=time.time())
     assert not b.fresh_connection()
     b.mqtt_diagnostics.on_report();assert b.shutdown_safety()
-    b._idle_evidence['ams_status']=(1,time.time());assert not b.shutdown_safety()
-    b._idle_evidence['ams_status']=(0,time.time());b._idle_evidence['nozzle_target_temper']=(200,time.time());assert not b.shutdown_safety()
+    # Missing, stale, and active AMS/stage details do not override a fresh
+    # connected IDLE state with fresh zero heater targets.
+    b._idle_evidence['ams_status']=(1,time.time()-500);b._idle_evidence['stg_cur']=(12,time.time()-500)
+    assert b.shutdown_safety()
+    b._idle_evidence['nozzle_target_temper']=(200,time.time());assert not b.shutdown_safety()
 
 
 def test_archive_and_automation_routes_keep_csrf_and_missing_mount_fails(bridge):
@@ -1762,14 +1889,90 @@ def test_unconfirmed_phase_and_archive_lock_block_all_shutdown_guards(bridge):
     b=bridge;enable_internal(b);b.DRY_RUN=False
     client=Mock();client.is_connected.return_value=True;b.mqtt_client=client
     b.mqtt_diagnostics.on_connect();b.mqtt_diagnostics.on_report();b.printer_status.update(state='IDLE',state_seen_at=time.time())
-    for field in ('bed_target_temper','nozzle_target_temper','ams_status','ams_rfid_status','stg_cur'):b._idle_evidence[field]=(0,time.time())
+    for field in ('bed_target_temper','nozzle_target_temper'):b._idle_evidence[field]=(0,time.time())
     assert b.shutdown_safety()
     assert b.printer_storage.lock.acquire(False)
     assert not b.shutdown_safety() and not b.auto_power_safe() and b.idle_power_snapshot()['busy']
     b.printer_storage.lock.release();assert b.shutdown_safety()
-    b._idle_evidence['stg_cur']=(12,time.time());assert not b.shutdown_safety()
-    b._idle_evidence['stg_cur']=(-1,time.time());assert b.shutdown_safety()
+    b._idle_evidence['stg_cur']=(12,time.time());assert b.shutdown_safety()
     b._idle_evidence['bed_target_temper']=(0,time.time()-100);assert not b.shutdown_safety()
+
+
+def test_finish_100_with_pending_spool_assignment_can_count_down(bridge, monkeypatch):
+    b = bridge
+    enable_internal(b)
+    b.DRY_RUN = False
+    client = Mock()
+    client.is_connected.return_value = True
+    client.publish.return_value.rc = 0
+    b.mqtt_client = client
+    b.on_connect(client, None, None, 0)
+    job = b.store.create_or_update_running_job('test.3mf', 'Test', None)
+    report = dict(gcode_state='FINISH', mc_percent=100, stg_cur=255,
+                  bed_target_temper=0, nozzle_target_temper=0, ams_status=0, ams_rfid_status=0)
+    message(b, report)
+    assert b.store.get_job(job)['state'] == 'FINISH_PENDING'
+    b.idle_power.poll()
+    assert b.idle_power.status()['phase'] == 'waiting_status'
+
+    b.store.update_job(job, state='WAITING_MAPPING')
+    clock = [1000]
+    monkeypatch.setattr(b.idle_power, 'clock', lambda: clock[0])
+
+    def confirm_state(sequence, timeout):
+        message(b, report)
+        return b.telemetry.state_sequence > sequence
+
+    monkeypatch.setattr(b.telemetry, 'wait_for_state', confirm_state)
+    web = b.app.test_client()
+    switched = []
+
+    def switch(token):
+        assert web.get('/api/printer/shutdown-status', headers={'X-Idle-Token': token}).json['safe']
+        assert not web.get('/api/printer/shutdown-status', headers={'X-Idle-Token': 'invalid'}).json['safe']
+        switched.append(token)
+        return {'on': False}
+
+    monkeypatch.setattr(b.idle_power, 'switch', switch)
+    b.idle_power.poll()
+    assert b.idle_power.status()['remaining_seconds'] == 1800
+    clock[0] += 1799
+    b.idle_power.poll()
+    assert not switched
+    clock[0] += 1
+    b.idle_power.poll()
+    b.idle_power.poll()
+    assert len(switched) == 1
+    assert b.idle_power.status()['phase'] == 'completed'
+    assert b.store.get_job(job)['state'] == 'WAITING_MAPPING'
+    assert not b.store.deductions_for_job(job)
+
+
+def test_inventory_metadata_ftps_uses_the_shutdown_gate(bridge, monkeypatch):
+    factory = Mock()
+    ftp = factory.return_value
+    monkeypatch.setattr(bridge, 'ImplicitFTP_TLS', factory)
+    gate = bridge.io_gate
+    assert gate.enter('power')
+    try:
+        with pytest.raises(ConnectionError):
+            bridge.extract_weights_via_ftps('test.3mf')
+        factory.assert_not_called()
+    finally:
+        gate.leave('power')
+
+    blocked = []
+
+    def transfer(*args):
+        acquired = gate.enter('power')
+        blocked.append(not acquired)
+        if acquired:
+            gate.leave('power')
+
+    ftp.retrbinary.side_effect = transfer
+    assert bridge.extract_weights_via_ftps('test.3mf') == {}
+    assert blocked and all(blocked)
+    assert gate.files == 0
 
 
 def test_idle_worker_token_is_header_only(monkeypatch):
